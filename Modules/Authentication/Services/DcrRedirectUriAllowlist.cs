@@ -11,7 +11,21 @@ internal static class DcrRedirectUriAllowlist {
     internal sealed record Policy(
         bool Enabled,
         HashSet<string> AllowedUris,
-        int InvalidEntryCount);
+        int InvalidEntryCount) {
+        /// <summary>
+        /// Exact match on the normalized URI, except that an allowlisted http loopback URI matches on any port:
+        /// native clients such as Claude Code listen on a random port (RFC 8252 section 7.3).
+        /// </summary>
+        public bool Allows(string redirectUri) {
+            var normalized = RedirectUriNormalizer.Normalize(redirectUri);
+            if (AllowedUris.Contains(normalized)) {
+                return true;
+            }
+            return Uri.TryCreate(normalized, UriKind.Absolute, out var parsed)
+                && parsed.Scheme == Uri.UriSchemeHttp && parsed.IsLoopback
+                && AllowedUris.Contains(RedirectUriNormalizer.Normalize(new UriBuilder(parsed) { Port = -1 }.Uri.ToString()));
+        }
+    }
 
     internal static Policy Resolve() {
         var raw = Environment.GetEnvironmentVariable(EnvName);

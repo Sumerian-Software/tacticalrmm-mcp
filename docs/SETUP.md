@@ -142,7 +142,7 @@ cp .env.example .env    # set TRMM_URL, AUTH_BASE_URL and the SSO settings
 docker compose up -d
 ```
 
-Put a TLS-terminating reverse proxy in front (see option A or B above). In HTTP mode the server refuses to start with open client registration and no redirect allowlist. Set `MCP_DCR_ALLOWED_REDIRECT_URIS` to your MCP clients' callbacks (for Claude: `https://claude.ai/api/mcp/auth_callback`), or require `MCP_DCR_INITIAL_ACCESS_TOKEN` on `/register`.
+Put a TLS-terminating reverse proxy in front (see option A or B above). In HTTP mode the server refuses to start with open client registration and no redirect allowlist. Set `MCP_DCR_ALLOWED_REDIRECT_URIS` to your MCP clients' callbacks (for Claude: `https://claude.ai/api/mcp/auth_callback`; for Claude Code: `http://localhost/callback`, which matches any port), or require `MCP_DCR_INITIAL_ACCESS_TOKEN` on `/register`.
 
 ## Kubernetes (Helm)
 

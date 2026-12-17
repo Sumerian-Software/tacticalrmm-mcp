@@ -76,6 +76,21 @@ public sealed class HardeningTests : IDisposable {
         Assert.Equal(expected, LogValue.Path(endpoint));
     }
 
+    [Theory]
+    [InlineData("http://localhost:53576/callback", true)]
+    [InlineData("http://localhost/callback", true)]
+    [InlineData("http://127.0.0.1:53576/callback", false)]
+    [InlineData("http://localhost:53576/other", false)]
+    [InlineData("https://localhost:53576/callback", false)]
+    [InlineData("https://claude.ai/api/mcp/auth_callback", true)]
+    [InlineData("https://claude.ai:8443/api/mcp/auth_callback", false)]
+    public void An_allowlisted_loopback_callback_matches_on_any_port_and_nothing_else_loosens(string redirect, bool allowed) {
+        var policy = new DcrRedirectUriAllowlist.Policy(true,
+            ["http://localhost/callback", "https://claude.ai/api/mcp/auth_callback"], 0);
+
+        Assert.Equal(allowed, policy.Allows(redirect));
+    }
+
     [Fact]
     public void Log_values_lose_every_control_and_line_separator_character() =>
         Assert.Equal("ab[31mcde", LogValue.Clean("a\rb\u001b[31mc\u2028d\u0085e\n"));

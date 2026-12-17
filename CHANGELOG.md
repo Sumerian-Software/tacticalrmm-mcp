@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/redanthrax/tacticalrmm-mcp/releases) and Docker Hub semver tags (`redanthrax/tacticalrmm-mcp:<version>`).
 
+## [0.1.0-alpha.2] - 2026-12-17
+
+### Added
+- An allowlisted `http://localhost` callback in `MCP_DCR_ALLOWED_REDIRECT_URIS` matches on any port (RFC 8252 section 7.3), so native clients such as Claude Code, which listen on a random port, can register on a server that allows only listed callbacks.
+
 ## [0.1.0-alpha.1] - 2026-12-17
 
 ### Security
