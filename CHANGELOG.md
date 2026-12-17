@@ -7,6 +7,9 @@ All notable changes to this project are documented here. Version numbers match [
 ### Added
 - An allowlisted `http://localhost` callback in `MCP_DCR_ALLOWED_REDIRECT_URIS` matches on any port (RFC 8252 section 7.3), so native clients such as Claude Code, which listen on a random port, can register on a server that allows only listed callbacks.
 
+### Security
+- The release image scan allows CVE-2026-38754 (busybox) until 2026-12-31: Alpine has published the fix for x86_64 but not yet for aarch64, and the server never runs a shell.
+
 ## [0.1.0-alpha.1] - 2026-12-17
 
 ### Security

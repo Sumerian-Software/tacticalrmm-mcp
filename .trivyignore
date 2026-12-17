@@ -1,0 +1,3 @@
+# busybox heap overflow in the shell's ifsbreakup(): fixed in 1.37.0-r33, which Alpine has published for x86_64 but not
+# yet for aarch64. The server never runs a shell. Expires so the next release after the arm64 package lands re-checks it.
+CVE-2026-38754 exp:2026-12-31
