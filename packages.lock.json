@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net11.0": {
+      "DotNetEnv": {
+        "type": "Direct",
+        "requested": "[3.2.0, )",
+        "resolved": "3.2.0",
+        "contentHash": "2q+PD+aJcRW9QuRcIv4F8WbvEDxI6cwxzZJec2i45cBY4cAKCAoW4ZPkApJ7H82wr6Yfmxx/0kb1nLnRmZrGZA==",
+        "dependencies": {
+          "Superpower": "3.0.0"
+        }
+      },
+      "Microsoft.AspNetCore.DataProtection.Extensions": {
+        "type": "Direct",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "szq9VFgEFsMwDrKLKNe+mmWWpQl48Z8K06hfmsRZgX7HB2Rg0HPP6QbjXxRig6coCNBKgBuK4Q7oyjNDiM4byw=="
+      },
+      "Microsoft.AspNetCore.OpenApi": {
+        "type": "Direct",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "irgiFC7FDQQ9vCesP2UCAeg1KnaPEzLxiQEvKhMUAAwVvac6DEewMzMegTIzspRn0GntGTBg8TSXb+dwzDOWnw==",
+        "dependencies": {
+          "Microsoft.OpenApi": "[3.11.0, 4.0.0)"
+        }
+      },
+      "Microsoft.Extensions.Caching.Hybrid": {
+        "type": "Direct",
+        "requested": "[11.1.0, )",
+        "resolved": "11.1.0",
+        "contentHash": "iqXossFtHaAlBZeLehL+9daQSw3XPe5GyqNEZ0FDqp6i+znuyUS9wQftrVEeJBosZlE6JVXrSmWp21nYSbqqew=="
+      },
+      "Microsoft.OpenApi": {
+        "type": "Direct",
+        "requested": "[3.11.1, )",
+        "resolved": "3.11.1",
+        "contentHash": "WZL9g2+9NPICW4Es6zjIBj4mmKxAnI8RCru3gAZUliCMZPnuaxRynXq4cXoU+IYvI7kXY4ydSrrJ1R9EEHr+Lw=="
+      },
+      "ModelContextProtocol": {
+        "type": "Direct",
+        "requested": "[2.4.1, )",
+        "resolved": "2.4.1",
+        "contentHash": "12asNu6jYqePI7hYq6JaH4NkUhaX4PCYRPEzCTI7wb70NR85wTSlsVqyJVZ1meXgRyrliricRro9p4+QN9srMQ==",
+        "dependencies": {
+          "ModelContextProtocol.Core": "[2.4.1]"
+        }
+      },
+      "ModelContextProtocol.AspNetCore": {
+        "type": "Direct",
+        "requested": "[2.4.1, )",
+        "resolved": "2.4.1",
+        "contentHash": "SS20clzKgS4bmKQi7J7dsYdZiVRjTSDafTR1Y8Fdlg4AQjcr5chCC6fNNMVsk/hdvoBsgTfZTvepMB1MjrydTA==",
+        "dependencies": {
+          "ModelContextProtocol": "[2.4.1]"
+        }
+      },
+      "Serilog.AspNetCore": {
+        "type": "Direct",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "C4sHw3vqTFF4SO+1gtzWnNasc5HuE3y6xX3FdGJc582aZvm2CKR5Rvtv2RG/vlzsnslp82IbLvNsiK8QAhsg8w==",
+        "dependencies": {
+          "Serilog": "4.4.2",
+          "Serilog.Extensions.Hosting": "11.0.1",
+          "Serilog.Formatting.Compact": "3.1.0",
+          "Serilog.Settings.Configuration": "11.0.1",
+          "Serilog.Sinks.Console": "6.1.2",
+          "Serilog.Sinks.Debug": "3.0.1",
+          "Serilog.Sinks.File": "7.0.0"
+        }
+      },
+      "Serilog.Sinks.Console": {
+        "type": "Direct",
+        "requested": "[6.1.2, )",
+        "resolved": "6.1.2",
+        "contentHash": "+TfoBGhzjA8nfC2zvhOC44RuHPHjqNzSQcmlamH0G12T5gu0uRjg3xqwbD4BbYwMkXisK89IVowBnj4R++klwQ==",
+        "dependencies": {
+          "Serilog": "4.4.2"
+        }
+      },
+      "StackExchange.Redis": {
+        "type": "Direct",
+        "requested": "[3.5.15, )",
+        "resolved": "3.5.15",
+        "contentHash": "dRvdRzZdmojYFh8rz/A565W+M1UPlLXnmqTW9rmS9ud/Fh3lqzZpydnFZS3Gnod8Af6sOTRhcPyfrN3jxDsN8w==",
+        "dependencies": {
+          "RESPite": "3.5.15",
+          "System.IO.Hashing": "10.0.16"
+        }
+      },
+      "Microsoft.Extensions.AI.Abstractions": {
+        "type": "Transitive",
+        "resolved": "10.11.0",
+        "contentHash": "h4DX/TdJU4fk1GGaf19n6Kujkj6VXbGeL4UEOsQ8+ZJC5fVApPauokCtvBP684BYbczUYZQNfo1mbmyHG4WVSg=="
+      },
+      "Microsoft.Extensions.DependencyModel": {
+        "type": "Transitive",
+        "resolved": "11.0.0",
+        "contentHash": "K6M9zulTQ3OU0myKAcBb/Gbfw/aTKa3wlxyDhwfOmT7Wavoxe0lzAkeDjS5+/1dqcgGDUZtIykJIo3T4W7zKbQ=="
+      },
+      "ModelContextProtocol.Core": {
+        "type": "Transitive",
+        "resolved": "2.4.1",
+        "contentHash": "wo7SzY5Ro6+YEPFpONnODZVz5rQQ/mKw0NziJr0iM6fvMpmbUAvlVBdK8DlXDeQS93YS3EmYCt4UueCxPSYzBg==",
+        "dependencies": {
+          "Microsoft.Extensions.AI.Abstractions": "10.11.0"
+        }
+      },
+      "RESPite": {
+        "type": "Transitive",
+        "resolved": "3.5.15",
+        "contentHash": "1Yn5NF4s+UH3VAqIHCarCxgKFmyFxFMlgKHCFCH+5ekpnQ97Von1RVG2PNeznmefD+mTMwG9keIc+bwl/XeEEw=="
+      },
+      "Serilog": {
+        "type": "Transitive",
+        "resolved": "4.4.2",
+        "contentHash": "EHiwlKBDv4JwehMjA9PAFyWVLAuWaxQIwj22mDsBuNC4CQlSWNld7G4b/zI945Im/sgcW+IcBzljCGg8D9kkng=="
+      },
+      "Serilog.Extensions.Hosting": {
+        "type": "Transitive",
+        "resolved": "11.0.1",
+        "contentHash": "eaujW9NF3vVNcarouq0FbwjOpAVtEMj9tzBKJxFspgLtXej+oJLoI9GfsCrmyGWzzDwjUXBf7iq+QNEJOw+APw==",
+        "dependencies": {
+          "Serilog": "4.4.2",
+          "Serilog.Extensions.Logging": "11.0.1"
+        }
+      },
+      "Serilog.Extensions.Logging": {
+        "type": "Transitive",
+        "resolved": "11.0.1",
+        "contentHash": "yOHX3lLRqGeajJAGxP4/fYXhRAvKt3nLY8L5LX6GXIvTdn0vJExDuK0XKRBI5gvfPUphNLKCCeq7XGYL32f6/Q==",
+        "dependencies": {
+          "Serilog": "4.4.2"
+        }
+      },
+      "Serilog.Formatting.Compact": {
+        "type": "Transitive",
+        "resolved": "3.1.0",
+        "contentHash": "DMUL2wEglRkI5weJvub5WXnk+2qPxDG/KHg3jmrvOT8LxXEZkXJNFSPkdkJKeMXIfYrfsTAZKCHjAD1GQuenfw==",
+        "dependencies": {
+          "Serilog": "4.4.2"
+        }
+      },
+      "Serilog.Settings.Configuration": {
+        "type": "Transitive",
+        "resolved": "11.0.1",
+        "contentHash": "8tWxCjN8dxRhYAcM0XSIVldSroleNAj9lssuK8MyFJwWRDYSZp0cnsavuR/KoGDy4+xN0y5k4AxEWuEi/pvvuw==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyModel": "11.0.0",
+          "Serilog": "4.4.2"
+        }
+      },
+      "Serilog.Sinks.Debug": {
+        "type": "Transitive",
+        "resolved": "3.0.1",
+        "contentHash": "NLdYA9uzcfvHSKNq86/ytj9DhxTPsiIfZe6VBpX1fPbSXDJgMC9BBBacx94SquuDiiVOa7rWBBHmYajZELbj2A==",
+        "dependencies": {
+          "Serilog": "4.4.2"
+        }
+      },
+      "Serilog.Sinks.File": {
+        "type": "Transitive",
+        "resolved": "7.0.0",
+        "contentHash": "fKL7mXv7qaiNBUC71ssvn/dU0k9t0o45+qm2XgKAlSt19xF+ijjxyA3R6HmCgfKEKwfcfkwWjayuQtRueZFkYw==",
+        "dependencies": {
+          "Serilog": "4.2.0"
+        }
+      },
+      "Superpower": {
+        "type": "Transitive",
+        "resolved": "3.0.0",
+        "contentHash": "bjKbAYWePooCAvPxQq+3KnmcLfRggMyRoXmtBMlmCG71bdwBHrO6rmRJ2DRIodg5aztNcxeZXBUVWT+H+MZUhw=="
+      },
+      "System.IO.Hashing": {
+        "type": "Transitive",
+        "resolved": "10.0.16",
+        "contentHash": "bu1jJucgnXHL1SYdQhNoIc996eWpeq8VibqDpXvd2k31/jpSpBCJHk+ABh78tI0OuUcPtMv0ZX9apZS0h70P8w=="
+      }
+    }
+  }
+}

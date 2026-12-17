@@ -1,0 +1,61 @@
+# Example Helm overlay for Claude.ai organization connector deployments.
+#
+# Usage:
+#   helm upgrade --install tacticalrmm-mcp helm/tacticalrmm-mcp \
+#     -f helm/tacticalrmm-mcp/values.yaml \
+#     -f helm/tacticalrmm-mcp/values-claude-connector.example.yaml \
+#     --set tacticalrmm.url=https://api.example.com \
+#     --set tacticalrmm.authBaseUrl=https://mcp.example.com \
+#     --set tacticalrmm.publicBaseUrl=https://mcp.example.com \
+#     --set tacticalrmm.redis.connection='host:6379,password=...,ssl=true' \
+#     --set ingress.hosts[0].host=mcp.example.com
+#
+# SSO sign-in: mcp.example.com shares Tactical RMM's root domain (example.com), so add it to
+# ALLOWED_HOSTS in Tactical RMM's local_settings.py. Otherwise proxy a path on the API host
+# to /sso/ and set tacticalrmm.sso.baseUrl (see values.yaml).
+
+replicaCount: 2
+
+tacticalrmm:
+  authMethods: "sso,local"
+  tokenStore:
+    backend: redis
+  redis:
+    connection: ""  # set via --set or existingSecret
+
+# Stateless Streamable HTTP — each POST /mcp is independent (no Mcp-Session-Id pod stickiness).
+# Auto-enabled when backend=redis; set explicitly for clarity.
+mcp:
+  httpStateless: "1"
+
+ingress:
+  enabled: true
+  className: nginx
+  cors:
+    enabled: true
+    allowOrigin: "https://claude.ai"
+  hosts:
+    - host: mcp.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: tacticalrmm-mcp-tls
+  #    hosts:
+  #      - mcp.example.com
+
+cors:
+  allowedOrigins: "https://claude.ai,https://www.claude.ai"
+
+# Open DCR for MCP clients (Claude backend registers via POST /register).
+dcrInitialAccessToken: ""
+dcrAllowOpen: true
+# Restrict DCR redirect URIs to known Claude callbacks (operators can override).
+dcrAllowedRedirectUris: "https://claude.ai/api/mcp/auth_callback,https://www.claude.ai/api/mcp/auth_callback"
+
+networkPolicy:
+  enabled: true
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1

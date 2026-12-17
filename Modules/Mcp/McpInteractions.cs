@@ -1,0 +1,104 @@
+using System.Text.Json;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+namespace TacticalRmmMcp.Modules.Mcp;
+
+internal enum ElicitationOutcome {
+    Unsupported,
+    Confirmed,
+    Declined
+}
+
+/// <summary>
+/// Helpers for optional standard MCP client interactions: progress notifications (<c>notifications/progress</c>)
+/// and interactive form elicitation (<c>elicitation/create</c>) with transparent fallback.
+/// </summary>
+internal static class McpInteractions {
+    internal static void ReportProgress(
+        IProgress<ProgressNotificationValue>? progress, float current, float total, string message) {
+        progress?.Report(new ProgressNotificationValue {
+            Progress = current,
+            Total = total,
+            Message = message
+        });
+    }
+
+    internal static bool CanAsk(McpServer? server) => server?.ClientCapabilities?.Elicitation?.Form is not null;
+
+    internal static async Task<ElicitationOutcome> TryConfirmAsync(
+        McpServer? server, string message, CancellationToken cancellationToken) {
+        if (!CanAsk(server)) {
+            return ElicitationOutcome.Unsupported;
+        }
+        try {
+            var request = new ElicitRequestParams {
+                Message = message,
+                RequestedSchema = new ElicitRequestParams.RequestSchema {
+                    Properties = {
+                        ["confirm"] = new ElicitRequestParams.BooleanSchema {
+                            Title = "Confirm",
+                            Description = "Check to proceed with this Tactical RMM change.",
+                            Default = false
+                        }
+                    },
+                    Required = ["confirm"]
+                }
+            };
+            var result = await server!.ElicitAsync(request, cancellationToken).ConfigureAwait(false);
+            if (!result.IsAccepted || result.Content is null || !result.Content.TryGetValue("confirm", out var value)) {
+                return ElicitationOutcome.Declined;
+            }
+            return value.ValueKind == JsonValueKind.True ? ElicitationOutcome.Confirmed : ElicitationOutcome.Declined;
+        } catch (Exception ex) when (ex is McpException or InvalidOperationException or NotSupportedException) {
+            return ElicitationOutcome.Unsupported;
+        }
+    }
+
+    /// <summary>Drops the confirmation token from a dry run so only a person, not the model, can approve the write.</summary>
+    internal static string WithoutConfirmationToken(string json, string nextStep) {
+        try {
+            if (System.Text.Json.Nodes.JsonNode.Parse(json) is not System.Text.Json.Nodes.JsonObject root || !root.ContainsKey("confirmation_token")) {
+                return json;
+            }
+            root.Remove("confirmation_token");
+            root.Remove("expires_at");
+            root["next_step"] = nextStep;
+            return root.ToJsonString(TacticalRmmMcpConstants.ToolJsonOptions);
+        } catch (JsonException) {
+            return json;
+        }
+    }
+
+    internal static bool TryExtractPendingConfirmation(string json, out string token, out string summary) {
+        token = "";
+        summary = "";
+        try {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("confirmation_token", out var tokenEl)
+                || tokenEl.ValueKind != JsonValueKind.String
+                || string.IsNullOrWhiteSpace(tokenEl.GetString())) {
+                return false;
+            }
+            token = tokenEl.GetString()!;
+            var op = root.TryGetProperty("operation", out var opEl) && opEl.ValueKind == JsonValueKind.String
+                ? opEl.GetString()
+                : "Tactical RMM write";
+            var tier = root.TryGetProperty("tier", out var tierEl) && tierEl.ValueKind == JsonValueKind.String
+                ? tierEl.GetString()
+                : "write";
+            var reason = root.TryGetProperty("reason", out var reasonEl) && reasonEl.ValueKind == JsonValueKind.String
+                ? reasonEl.GetString()
+                : null;
+            summary = reason is { Length: > 0 }
+                ? $"Confirm Tactical RMM {op} (risk tier: {tier}). Reason: {reason}"
+                : $"Confirm Tactical RMM {op} (risk tier: {tier}).";
+            return true;
+        } catch (JsonException) {
+            return false;
+        }
+    }
+}

@@ -1,0 +1,80 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  schedule:
+    - cron: '23 4 * * 1'
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: csharp
+            build-mode: manual
+          - language: actions
+            build-mode: none
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: matrix.language == 'csharp'
+        with:
+          dotnet-version: '11.0.x'
+
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          config-file: ./.github/codeql/codeql-config.yml
+
+      - name: Build
+        if: matrix.build-mode == 'manual'
+        run: |
+          dotnet restore TacticalRmmMcp.csproj --locked-mode
+          dotnet build TacticalRmmMcp.csproj --no-restore --configuration Release
+
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+          upload: never
+          output: sarif-results
+
+      # Source generators write into obj/ (e.g. RegexGenerator.g.cs), and paths-ignore doesn't apply to compiled C#.
+      - name: Drop results in generated code
+        run: |
+          python3 - <<'PY'
+          import glob, json
+          for path in glob.glob("sarif-results/*.sarif"):
+              with open(path) as f:
+                  sarif = json.load(f)
+              for run in sarif.get("runs", []):
+                  run["results"] = [
+                      r for r in run.get("results", [])
+                      if not any(
+                          loc.get("physicalLocation", {}).get("artifactLocation", {}).get("uri", "").startswith("obj/")
+                          for loc in r.get("locations", []))
+                  ]
+              with open(path, "w") as f:
+                  json.dump(sarif, f)
+          PY
+
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: sarif-results
+          category: /language:${{ matrix.language }}

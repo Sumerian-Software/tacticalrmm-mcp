@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/redanthrax/tacticalrmm-mcp/releases) and Docker Hub semver tags (`redanthrax/tacticalrmm-mcp:<version>`).
+
+## [0.1.0-alpha.1] - 2026-12-17
+
+### Security
+- Raw API paths with encoded separators or dot segments (`%2F`, `%2e%2e`) are refused, so a call can only reach the Tactical RMM route the policy checked.
+- When the MCP client can ask the user, confirm-tier writes and actions always ask, whatever `confirm` or token the model sends. `TRMM_REQUIRE_HUMAN_CONFIRMATION=true` refuses them on clients that can't ask.
+- Raw API reads that can return secrets (keystore, server settings, MeshCentral session links, installer deployments) are off unless `TRMM_API_ALLOW_SENSITIVE_READS=true`, and login tokens in URLs are masked.
+- The sign-in page always shows which address will get access before SSO or local sign-in starts, and sign-in pages can't be framed; OAuth and sign-in responses are `no-store`.
+- An SSO callback carrying more than one Tactical RMM session cookie is refused, so a sibling host can't plant its own session.
+- Local sign-in allows five attempts per sign-in link, five failures per username in 15 minutes, and ten attempts per client IP a minute, and browser sign-in pages are rate-limited by IP alone.
+- Typed actions honour `TRMM_API_ALLOW` and routes the catalog blocks, and deny or allow patterns match the concrete path as well as the catalog route, in both typed and raw calls.
+- `trmm_trigger_fire` checks `agent_id` and `event_name`, asks the user before a real fire where the client can ask, and allows ten hand-fired deliveries per trigger a minute. Trigger dedupe lasts as long as the inbox's (24 hours).
+- The event inbox shows, claims and completes only events for agents the signed-in user can see in Tactical RMM, and records the Tactical RMM username of whoever claims or completes one.
+- `.env` is read from the working directory only and never overrides the environment. HTTP mode refuses `http://` URLs that aren't localhost (`MCP_ALLOW_HTTP_URLS=1` to test). The webhook secret must be at least 32 characters.
+- The Tactical RMM client doesn't follow redirects, log values lose every control character, the in-memory dedupe set is capped, the desktop sign-in listener only answers to loopback host names, and the Helm NetworkPolicy can limit Redis egress (`networkPolicy.redisCidrs`).
+- `TRUSTED_PROXY_CIDRS` defaults to loopback, and `X-Forwarded-Host` is ignored. The Helm chart sets the private ranges, behind its NetworkPolicy.
+- Editing scripts or snippets, creating or editing checks and tasks, and installing software are admin-tier; deleting reporting assets is destructive.
+
+### Added
+- **Per-user sign-in through Tactical RMM SSO:** the server drives Tactical RMM's allauth SSO redirect, hands the browser the pre-login session cookie on Tactical RMM's cookie domain, and trades the signed-in session for a knox token on its callback. It works when the server runs on a subdomain listed in `ALLOWED_HOSTS`, or when its `/sso` routes are proxied through the Tactical RMM API host (`TRMM_SSO_BASE_URL`).
+- **Local sign-in** with username, password and TOTP; `TRMM_API_KEY` for desktop stdio; `client_credentials` backed by `TRMM_SERVICE_API_KEY` for headless runners.
+- **OAuth 2.1 for MCP clients**, with PKCE, dynamic client registration guards, rotating refresh tokens and encrypted file or Redis session storage. A session ends when its knox token lapses or Tactical RMM rejects it.
+- **Typed tools** for agents, checks, tasks, software, Windows updates, services, Windows event logs, notes, maintenance mode, clients and sites, alerts, scripts and script history, and the audit log.
+- **`trmm_get_event_log`** reads an agent's System, Application or Security log and by default returns only errors and warnings, with identical events merged and per-level totals: about 1k tokens for a day of a server's System log, against about 34k for the raw endpoint.
+- **Compact results:** tools return compact JSON with one record per line, and the wide lists show the columns a model needs by default. `trmm_list_agent_services` shows name, display name, status and start type (`attention=true` lists automatic services that aren't running; `detail=true` adds the rest), `trmm_list_scripts` shows id, name, category and shell (`detail=true` for descriptions and arguments), `trmm_list_audit_logs` leaves out each change's new values unless `include_changes=true`, `trmm_get_agent_history` previews commands and output in 150 characters unless `full=true`, and `trmm_list_agent_software` and `trmm_list_agent_updates` leave out uninstall commands and update descriptions unless `detail=true`. Tool schemas drop the generated null types and defaults of optional parameters.
+- **`trmm_list_agent_processes`** shows an agent's top processes by memory or CPU, with machine totals and a name search.
+- **Opt-in `actions` toolset** to send commands, run scripts, reboot, run checks or tasks, start/stop/restart services, scan for and install updates, and recover agents. Each action previews unless `confirm=true` and honours `TRMM_READ_ONLY` and `TRMM_API_DENY`. `trmm_run_command` and `trmm_run_script` wait up to the tool call limit less 15 seconds (185 s by default, `MCP_TOOL_TIMEOUT_SECONDS`).
+- **Raw API access** to all 339 Tactical RMM operations from an OpenAPI spec generated from the Tactical RMM source, with risk tiers (remote execution is `admin`, agent-only and credential endpoints are blocked) and confirmation tokens.
+- **Alert webhook receiver** for Tactical RMM URL actions (Bearer or Basic), feeding an event inbox, outbound CloudEvents triggers and the Claude Code channel.
+- Prompts (`triage_alerts`, `triage_inbox`, `agent_health_check`, `client_health_check`, `troubleshoot_agent`), resources (`trmm://agents/{agent_id}`, `trmm://clients/{id}`, `trmm://alerts/{id}`), the read cache, Prometheus metrics, Docker image and Helm chart.

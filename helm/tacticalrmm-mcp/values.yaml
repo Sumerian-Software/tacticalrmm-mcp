@@ -1,0 +1,324 @@
+# Default values for tacticalrmm-mcp
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+replicaCount: 1  # Increase when tokenStore.backend=redis
+
+image:
+  repository: redanthrax/tacticalrmm-mcp
+  pullPolicy: IfNotPresent
+  # Tag when image.digest is empty (defaults to Chart.AppVersion).
+  tag: ""
+  # Production: pin immutable image, e.g. sha256:abc123... (from docker inspect or release SBOM).
+  digest: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automountServiceAccountToken: false
+  annotations: {}
+    # azure.workload.identity/client-id: "00000000-0000-0000-0000-000000000000"
+  name: ""
+
+podAnnotations: {}
+
+podSecurityContext:
+  fsGroup: 1001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1001
+  runAsGroup: 1001
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+    - ALL
+
+service:
+  type: ClusterIP  # Change to LoadBalancer or NodePort for external access
+  port: 3000
+  targetPort: 3000
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+    # kubernetes.io/ingress.class: nginx
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+    # Stateful MCP only (MCP_HTTP_STATELESS=0): hash by session header so tools/call
+    # reaches the pod that handled initialize. Not needed when stateless (default with redis).
+    # nginx.ingress.kubernetes.io/upstream-hash-by: "$http_mcp_session_id"
+  # Optional nginx ingress CORS (belt-and-suspenders; app handles CORS by default).
+  cors:
+    enabled: false
+    allowOrigin: "https://claude.ai"
+  hosts:
+    - host: tacticalrmm-mcp.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: tacticalrmm-mcp-tls
+  #    hosts:
+  #      - tacticalrmm-mcp.example.com
+
+# The read cache may use up to tacticalrmm.cache.memoryLimitMb (256 MB by default) on top of the runtime.
+resources:
+  limits:
+    cpu: 1000m
+    memory: 768Mi
+  requests:
+    cpu: 100m
+    memory: 384Mi
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 30
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /ready
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+# Persistent storage for OAuth tokens
+persistence:
+  enabled: true
+  accessMode: ReadWriteOnce
+  size: 1Gi
+  storageClass: ""  # Use default storage class if empty
+  annotations: {}
+
+# Tactical RMM Configuration
+tacticalrmm:
+  # IANA time zone of the organisation (e.g. America/Los_Angeles). Unset = UTC.
+  timezone: ""
+  # Tactical RMM API host URL (required), e.g. https://api.example.com
+  url: "https://api.example.com"
+
+  # External base URL of this server, used for OAuth issuer and callbacks (e.g. https://mcp.example.com)
+  authBaseUrl: "http://localhost:3000"
+
+  # Public base URL for sign-in links (users click this). Defaults to authBaseUrl.
+  # Set when externally reachable URL differs from OAuth base (e.g., behind reverse proxy).
+  publicBaseUrl: ""
+
+  # Sign-in methods offered to users: sso, local, or both (comma-separated).
+  authMethods: "sso,local"
+
+  # Sign-in through Tactical RMM SSO. Browsers must reach this server's /sso routes on a host
+  # that receives Tactical RMM's session cookie (its root domain) and is in Tactical RMM's
+  # ALLOWED_HOSTS. Either:
+  #  (A) the ingress host is a subdomain of the Tactical RMM root domain (e.g. mcp.example.com)
+  #      and the admin adds it to ALLOWED_HOSTS in Tactical RMM's local_settings.py; or
+  #  (B) Tactical RMM's own nginx proxies a path on the API host (e.g. /mcp-sso/) to this
+  #      service's /sso/, and baseUrl is set to https://api.example.com/mcp-sso.
+  sso:
+    # Where browsers reach /sso. Empty = <publicBaseUrl>/sso.
+    baseUrl: ""
+    # Tactical RMM's SESSION_COOKIE_DOMAIN. Empty = derived from url (api.example.com -> example.com);
+    # set it for multi-label suffixes such as example.co.uk.
+    cookieDomain: ""
+    # SSO provider id to use without a chooser. Empty = list the providers Tactical RMM reports.
+    provider: ""
+    # Override only when Tactical RMM's SESSION_COOKIE_NAME / CSRF_COOKIE_NAME differ. Empty = sessionid / csrftoken.
+    sessionCookieName: ""
+    csrfCookieName: ""
+    # Tactical RMM's REST_KNOX TOKEN_TTL in hours. Empty = 5.
+    knoxTtlHours: ""
+
+  # Token store: file (default) or redis (required for replicaCount > 1)
+  tokenStore:
+    backend: file
+    path: "/app/data/tokens.json"
+  # StackExchange.Redis connection string when tokenStore.backend=redis or cache.mode=redis.
+  # Prefer redis.connection + this chart's Secret, or redis.existingSecret.
+  redisConnection: ""
+  redis:
+    connection: ""
+    existingSecret: ""
+    existingSecretKey: trmm_redis_connection
+  # Toolsets and tool allowlist (README "Tools and toolsets"). Empty = the server's defaults.
+  toolsets: ""
+  enabledTools: ""
+  # Write policy (README "Raw API catalog and the write policy"). Empty = the server's defaults
+  # (readOnly false, maxTier write, allowAdmin, allowDelete and allowSensitiveReads false, no allow or deny patterns).
+  readOnly: ""
+  # true refuses confirm-tier writes and actions unless the MCP client can ask the user (elicitation).
+  requireHumanConfirmation: ""
+  api:
+    # "off" disables the raw API catalog tools. Empty = on.
+    catalog: ""
+    maxTier: ""
+    allowAdmin: ""
+    allowDelete: ""
+    # true lets the raw API read keystore values, server settings and MeshCentral session links.
+    allowSensitiveReads: ""
+    allow: ""
+    deny: ""
+  # Read cache for Tactical RMM responses (README "Caching"). mode: off, memory (per pod) or
+  # redis (shared across replicas; uses the redis connection above).
+  cache:
+    mode: memory
+    # Comma-separated: reference, list, entity. "none" turns every tier off.
+    tiers: reference,list
+    ttlSeconds:
+      reference: 900
+      entity: 60
+      list: 30
+      sql: 60
+    maxEntryBytes: 4194304
+    memoryLimitMb: 256
+    # TTL for reads a Tactical RMM webhook evicts, in redis mode with the webhook enabled. 0 turns it off.
+    webhookTtlSeconds: 900
+  # Webhook for Tactical RMM alert URL actions (Basic or Bearer auth); fills the event inbox
+  # and evicts cached reads. Set secret here or name an existingSecret.
+  webhook:
+    secret: ""
+    # Basic auth username. Empty = tacticalrmm-mcp.
+    username: ""
+    existingSecret: ""
+    existingSecretKey: trmm_webhook_secret
+  # Event inbox filled by the Tactical RMM webhook; see README "Event inbox".
+  events:
+    retentionHours: 168
+    max: 10000
+    claimTimeoutMinutes: 30
+  # Open event & 5-field cron trigger router (signed CloudEvents 1.0 webhooks); see docs/INTEROP-SPEC.md.
+  triggers:
+    enabled: false
+    # Triggers JSON ({"triggers": [...]}), rendered to a ConfigMap; or name an existing ConfigMap with key triggers.json.
+    config: ""
+    existingConfigMap: ""
+    timeoutSeconds: 15
+    maxRetries: 3
+  # Headless OAuth 2.1 client_credentials grant on /token for external runners; see docs/INTEROP-SPEC.md.
+  # Calls run as the Tactical RMM API key (Settings > Global Settings > API Keys).
+  clientCredentials:
+    enabled: false
+    serviceClientId: ""
+    serviceClientSecret: ""
+    serviceApiKey: ""
+    # Existing secret with keys mcp_service_client_secret and trmm_service_api_key.
+    existingSecret: ""
+  # DataProtection keys directory (encrypts tokens.json + clients.json at rest).
+  # Lives on the same PVC by default.
+  dpKeyDir: "/app/data/dp-keys"
+  dataProtection:
+    # Optional PFX that encrypts the key ring, from an existing secret.
+    certificate:
+      existingSecret: ""
+      certKey: dpkey.pfx
+      # Key holding the PFX password. Empty = no password.
+      passwordKey: ""
+  # Logs excerpts of Tactical RMM 4xx/5xx bodies. They can echo request data; enable only to diagnose.
+  logUpstreamErrors: false
+
+# Logging: json (containers) or text (debug).
+logFormat: json
+
+# /ready response detail. False = minimal {status} (safe for public probes).
+# True = include session counts/dependency info (only enable for trusted scrapers).
+readyVerbose: false
+
+# Application ports
+ports:
+  http: 3000
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+# NetworkPolicy: default-deny except ingress controller, DNS, redis and Tactical RMM API egress.
+# Override .ingress / .egress to fully customise.
+networkPolicy:
+  enabled: true
+  # CIDRs of the Tactical RMM API host. Empty = any public address on the API port.
+  tacticalrmmCidrs: []
+  # CIDRs of the Redis server. Empty = any address on ports 6379/6380; set it when you use Redis.
+  redisCidrs: []
+  # Extra egress rules appended to the defaults (e.g. trigger targets on other ports).
+  extraEgress: []
+  # Namespace of the ingress controller allowed to reach the pod (default rules only).
+  # The AKS application routing add-on uses app-routing-system.
+  ingressNamespace: ingress-nginx
+  # Egress to the cloud metadata endpoint (169.254.169.254). Workload identity doesn't need it.
+  allowImds: false
+  ingress: []
+  egress: []
+
+# PodDisruptionBudget: only useful when replicaCount > 1.
+# Single-replica + RWO PVC is incompatible with PDB.
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+  # maxUnavailable: 1
+
+# MCP Streamable HTTP transport (SDK ModelContextProtocol.AspNetCore).
+# Stateless mode (default when tokenStore.backend=redis) avoids Mcp-Session-Id
+# pod affinity — required for Claude.ai and other server-to-server callers.
+mcp:
+  # "" = auto (stateless when redis). "1" = force stateless. "0" = stateful (needs session affinity).
+  httpStateless: ""
+  # Longest a tool call may run, 1-230 seconds. Empty = the server's default (200).
+  toolTimeoutSeconds: ""
+  # Idle timeout for stateful MCP sessions. Empty = the SDK default.
+  httpIdleTimeoutMinutes: ""
+  # Lifetime of issued access tokens, 300-86400. Empty = 3600.
+  accessTokenTtlSeconds: ""
+  # Longest a sign-in lasts before the user must sign in again, 1-365. Empty = 30.
+  sessionMaxAgeDays: ""
+
+# Prometheus /metrics, served only with a bearer token (metrics.token or existingSecret).
+metrics:
+  enabled: false
+  token: ""
+  existingSecret: ""
+  existingSecretKey: mcp_metrics_token
+
+# Proxies whose X-Forwarded-For/Proto headers are trusted, comma-separated CIDRs or "none".
+# Narrow this to your ingress controller's pod or node range where you can; the NetworkPolicy above
+# already limits who can reach the pod. Without it every client shares the ingress IP's rate limits.
+trustedProxyCidrs: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+
+# CORS for browser MCP clients (Claude.ai org connectors). Comma-separated origins.
+cors:
+  allowedOrigins: "https://claude.ai"
+
+# Optional Initial Access Token gate for /register (DCR).
+# When set, /register requires Authorization: Bearer <this token> unless
+# dcrAllowOpen is true (required for Claude.ai org connectors and other MCP clients
+# that perform unauthenticated DCR).
+dcrInitialAccessToken: ""
+# Redirect URI allowlist for /register and /authorize, comma-separated absolute URIs,
+# matched after normalization (lowercase host, default port stripped, trailing slash removed).
+# The server refuses to start with open DCR and no allowlist.
+dcrAllowedRedirectUris: "https://claude.ai/api/mcp/auth_callback,https://www.claude.ai/api/mcp/auth_callback"
+# Sets MCP_DCR_ALLOW_ANY_REDIRECT=1: open DCR with no allowlist. Local testing only.
+dcrAllowAnyRedirect: false
+# When true, sets MCP_ALLOW_OPEN_DCR=1 so /register accepts unauthenticated DCR
+# even if dcrInitialAccessToken is set.
+dcrAllowOpen: false
+
+# Extra container environment, rendered verbatim: name/value or name/valueFrom entries,
+# for settings without a value above (e.g. TRMM_SPEC_FILE).
+extraEnv: []
+# Extra envFrom sources, rendered verbatim: configMapRef or secretRef entries.
+extraEnvFrom: []

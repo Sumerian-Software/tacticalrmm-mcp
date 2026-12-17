@@ -1,0 +1,39 @@
+services:
+  tacticalrmm-mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: redanthrax/tacticalrmm-mcp:local
+    container_name: tacticalrmm-mcp
+    restart: unless-stopped
+    user: "1001:1001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      TRMM_URL: ${TRMM_URL}
+      TRMM_AUTH_METHODS: ${TRMM_AUTH_METHODS:-sso,local}
+      TRMM_SSO_BASE_URL: ${TRMM_SSO_BASE_URL:-}
+      TRMM_SSO_COOKIE_DOMAIN: ${TRMM_SSO_COOKIE_DOMAIN:-}
+      TRMM_SSO_PROVIDER: ${TRMM_SSO_PROVIDER:-}
+      TRMM_TOKEN_STORE: /app/data/tokens.json
+      TRMM_DPKEY_DIR: /app/data/dp-keys
+      HTTP_PORT: "3000"
+      AUTH_BASE_URL: ${AUTH_BASE_URL:-http://localhost:3000}
+      TRMM_PUBLIC_URL: ${TRMM_PUBLIC_URL:-}
+      # Startup fails unless /register is gated by the token or restricted by the allowlist.
+      MCP_DCR_INITIAL_ACCESS_TOKEN: ${MCP_DCR_INITIAL_ACCESS_TOKEN:-}
+      MCP_ALLOW_OPEN_DCR: ${MCP_ALLOW_OPEN_DCR:-0}
+      MCP_DCR_ALLOWED_REDIRECT_URIS: ${MCP_DCR_ALLOWED_REDIRECT_URIS:-}
+      MCP_DCR_ALLOW_ANY_REDIRECT: ${MCP_DCR_ALLOW_ANY_REDIRECT:-0}
+      # Set to "1" only for trusted in-cluster scrape targets.
+      MCP_READY_VERBOSE: ${MCP_READY_VERBOSE:-0}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    volumes:
+      - ./data:/app/data

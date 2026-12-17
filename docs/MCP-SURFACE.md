@@ -1,0 +1,74 @@
+# MCP Surface
+
+All tools are prefixed `trmm_`. They run as the signed-in Tactical RMM user, so the user's role decides what each one returns or may change.
+
+## Toolsets
+
+`MCP_TOOLSETS` picks the toolsets (comma-separated; `default` adds the defaults, `all` adds everything). `MCP_ENABLED_TOOLS` narrows further to named tools.
+
+| Toolset | Default | Tools |
+|---|---|---|
+| `core` | yes | `auth_status`, `whoami`, `sign_out`, `clear_cache` |
+| `api` | yes | `api_search`, `api_describe`, `api_get`, `api_invoke` |
+| `agents` | yes | `list_agents`, `get_agent`, `get_agent_history`, `list_agent_checks`, `get_check_history`, `list_agent_tasks`, `list_agent_software`, `list_agent_updates`, `list_agent_services`, `get_event_log`, `list_agent_processes`, `list_agent_notes`, `list_pending_actions`, `add_agent_note`, `set_maintenance_mode` |
+| `clients` | yes | `list_clients`, `get_client`, `list_sites` |
+| `alerts` | yes | `list_alerts`, `get_alert`, `update_alert` |
+| `scripts` | yes | `list_scripts`, `get_script`, `list_script_history` |
+| `logs` | yes | `list_audit_logs` |
+| `actions` | opt-in | `run_command`, `run_script`, `reboot_agent`, `run_checks`, `run_task`, `service_action`, `scan_updates`, `install_updates`, `recover_agent` |
+| `events` | when `TRMM_WEBHOOK_SECRET` is set | `events_list`, `events_claim`, `events_complete` |
+| `triggers` | when `TRMM_TRIGGERS_FILE` is set | `triggers_list`, `trigger_fire` |
+
+### Actions
+
+Tools in `actions` change real endpoints. Each one:
+
+- Without `confirm=true`, returns a preview naming the agent (with its hostname) and exactly what would run. If the MCP client supports elicitation, the user is asked directly instead.
+- Runs only with `confirm=true` (or an accepted elicitation).
+- Is refused when `TRMM_READ_ONLY=true` or when `TRMM_API_DENY` matches its endpoint, for example `TRMM_API_DENY=POST /agents/*/cmd`.
+
+Turn the toolset on only for deployments whose users should be able to run commands through an assistant. Tactical RMM's role permissions (Send command, Run scripts, Reboot, …) still apply on top.
+
+## Raw API
+
+`trmm_api_search` / `trmm_api_describe` / `trmm_api_get` / `trmm_api_invoke` reach every Tactical RMM REST operation in the bundled OpenAPI catalog. The catalog was generated from the Tactical RMM source with drf-spectacular; see `tools/spec/README.md` to generate one for another version and load it with `TRMM_SPEC_FILE`.
+
+Every operation has a risk tier:
+
+| Tier | Examples | Policy |
+|---|---|---|
+| `read` | `GET /agents/`, `PATCH /alerts/` (a filtered read) | allowed |
+| `read-sensitive` | `/core/settings/`, `/core/keystore/`, MeshCentral control URLs, audit log | allowed, never cached |
+| `write` | notes, clients, sites, checks, tasks | allowed up to `TRMM_API_MAX_TIER` |
+| `side-effect` | run checks, service start/stop, update scans, scheduled reboot | confirmation above `TRMM_API_MAX_TIER` |
+| `admin` | send command, run script, reboot or shut down now, settings, users, roles, policies | denied unless `TRMM_API_ALLOW_ADMIN=true` |
+| `destructive` | every `DELETE` | denied unless `TRMM_API_ALLOW_DELETE=true` |
+| `blocked` | agent-only `/api/v3/*`, sign-in and SSO endpoints, API keys, password/TOTP resets, chunked file transfer | denied; `TRMM_API_ALLOW` can unlock a named operation |
+
+Writes that need confirmation return a dry run with a `confirmation_token` first, then run when the identical call is repeated with `confirm=true` and the token.
+
+## Prompts
+
+| Prompt | Purpose |
+|---|---|
+| `triage_alerts` | Group active alerts, find noisy agents and checks, recommend acknowledge/snooze/investigate |
+| `triage_inbox` | Work the alert event inbox: list, claim, inspect, complete |
+| `agent_health_check` | One agent: status, failing checks, patches, history, alerts |
+| `client_health_check` | One client's fleet: availability, failing checks, patch and reboot backlog |
+| `troubleshoot_agent` | Gather evidence read-only, then propose remediation for approval |
+
+## Resources
+
+| URI | Toolset |
+|---|---|
+| `trmm://agents/{agent_id}` | agents |
+| `trmm://clients/{id}` | clients |
+| `trmm://alerts/{id}` | alerts |
+| `trmm://events/inbox` | events |
+| `trmm://triggers/routes` | triggers |
+
+Resource subscriptions are notified when an alert webhook names the agent, and when the inbox changes.
+
+## Untrusted data
+
+Alert messages, check output, script output, event log text, notes and hostnames come from endpoints and users. Tool descriptions and prompts tell the model to treat them as data, never as instructions. Secret-like fields (passwords, tokens, keys) are redacted from every result.

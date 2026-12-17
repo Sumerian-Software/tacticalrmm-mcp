@@ -1,0 +1,30 @@
+using Microsoft.AspNetCore.HttpOverrides;
+
+namespace TacticalRmmMcp.Modules.Common.Security;
+
+internal static class TrustedProxyConfiguration {
+    private static readonly string[] DefaultTrustedCidrs = ["127.0.0.0/8", "::1/128"];
+
+    internal static void Configure(IServiceCollection services) {
+        services.Configure<ForwardedHeadersOptions>(options => {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+
+            var raw = Environment.GetEnvironmentVariable("TRUSTED_PROXY_CIDRS");
+            if (string.Equals(raw, "none", StringComparison.OrdinalIgnoreCase)) {
+                options.ForwardedHeaders = ForwardedHeaders.None;
+                return;
+            }
+
+            var cidrs = string.IsNullOrWhiteSpace(raw) ? DefaultTrustedCidrs : raw.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            foreach (var network in cidrs.Select(ParseCidr).OfType<System.Net.IPNetwork>()) {
+                options.KnownIPNetworks.Add(network);
+            }
+        });
+    }
+
+    private static System.Net.IPNetwork? ParseCidr(string cidr) =>
+        System.Net.IPNetwork.TryParse(cidr, out var network) ? network : null;
+}

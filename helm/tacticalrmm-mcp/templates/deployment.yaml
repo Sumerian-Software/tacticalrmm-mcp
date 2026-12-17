@@ -1,0 +1,322 @@
+{{- $secretFiles := include "tacticalrmm-mcp.secretFiles" . | fromYamlArray }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tacticalrmm-mcp.fullname" . }}
+  labels:
+    {{- include "tacticalrmm-mcp.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "tacticalrmm-mcp.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "tacticalrmm-mcp.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "tacticalrmm-mcp.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automountServiceAccountToken | default false }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+      - name: {{ .Chart.Name }}
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 12 }}
+        image: {{ include "tacticalrmm-mcp.image" . | quote }}
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: {{ .Values.ports.http }}
+          protocol: TCP
+        env:
+        - name: TRMM_URL
+          value: {{ required "tacticalrmm.url is required" .Values.tacticalrmm.url | quote }}
+        {{- with .Values.tacticalrmm.timezone }}
+        - name: TRMM_TIMEZONE
+          value: {{ . | quote }}
+        {{- end }}
+        - name: AUTH_BASE_URL
+          value: {{ .Values.tacticalrmm.authBaseUrl | quote }}
+        {{- with .Values.tacticalrmm.publicBaseUrl }}
+        - name: TRMM_PUBLIC_URL
+          value: {{ . | quote }}
+        {{- end }}
+        - name: HTTP_PORT
+          value: {{ .Values.ports.http | quote }}
+        {{- with .Values.tacticalrmm.authMethods }}
+        - name: TRMM_AUTH_METHODS
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.tacticalrmm.sso }}
+        {{- with .baseUrl }}
+        - name: TRMM_SSO_BASE_URL
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .cookieDomain }}
+        - name: TRMM_SSO_COOKIE_DOMAIN
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .provider }}
+        - name: TRMM_SSO_PROVIDER
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .sessionCookieName }}
+        - name: TRMM_SESSION_COOKIE_NAME
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .csrfCookieName }}
+        - name: TRMM_CSRF_COOKIE_NAME
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .knoxTtlHours }}
+        - name: TRMM_KNOX_TTL_HOURS
+          value: {{ . | toString | quote }}
+        {{- end }}
+        {{- end }}
+        - name: TRMM_TOKEN_STORE_BACKEND
+          value: {{ .Values.tacticalrmm.tokenStore.backend | quote }}
+        - name: TRMM_TOKEN_STORE
+          value: {{ .Values.tacticalrmm.tokenStore.path | quote }}
+        - name: TRMM_CACHE
+          value: {{ .Values.tacticalrmm.cache.mode | quote }}
+        - name: TRMM_CACHE_TIERS
+          value: {{ .Values.tacticalrmm.cache.tiers | quote }}
+        - name: TRMM_CACHE_REFERENCE_TTL_SECONDS
+          value: {{ .Values.tacticalrmm.cache.ttlSeconds.reference | int | quote }}
+        - name: TRMM_CACHE_ENTITY_TTL_SECONDS
+          value: {{ .Values.tacticalrmm.cache.ttlSeconds.entity | int | quote }}
+        - name: TRMM_CACHE_LIST_TTL_SECONDS
+          value: {{ .Values.tacticalrmm.cache.ttlSeconds.list | int | quote }}
+        - name: TRMM_CACHE_SQL_TTL_SECONDS
+          value: {{ .Values.tacticalrmm.cache.ttlSeconds.sql | int | quote }}
+        - name: TRMM_CACHE_MAX_ENTRY_BYTES
+          value: {{ .Values.tacticalrmm.cache.maxEntryBytes | int | quote }}
+        - name: TRMM_CACHE_MEMORY_LIMIT_MB
+          value: {{ .Values.tacticalrmm.cache.memoryLimitMb | int | quote }}
+        - name: TRMM_CACHE_WEBHOOK_TTL_SECONDS
+          value: {{ .Values.tacticalrmm.cache.webhookTtlSeconds | int | quote }}
+        - name: TRMM_EVENTS_RETENTION_HOURS
+          value: {{ .Values.tacticalrmm.events.retentionHours | int | quote }}
+        - name: TRMM_EVENTS_MAX
+          value: {{ .Values.tacticalrmm.events.max | int | quote }}
+        - name: TRMM_EVENTS_CLAIM_TIMEOUT_MINUTES
+          value: {{ .Values.tacticalrmm.events.claimTimeoutMinutes | int | quote }}
+        - name: TRMM_DPKEY_DIR
+          value: {{ .Values.tacticalrmm.dpKeyDir | quote }}
+        {{- if .Values.tacticalrmm.logUpstreamErrors }}
+        - name: TRMM_LOG_UPSTREAM_ERRORS
+          value: "1"
+        {{- end }}
+        - name: LOG_FORMAT
+          value: {{ .Values.logFormat | quote }}
+        - name: MCP_READY_VERBOSE
+          value: {{ .Values.readyVerbose | ternary "1" "0" | quote }}
+        {{- with .Values.trustedProxyCidrs }}
+        - name: TRUSTED_PROXY_CIDRS
+          value: {{ . | quote }}
+        {{- end }}
+        {{- if .Values.cors.allowedOrigins }}
+        - name: MCP_CORS_ALLOWED_ORIGINS
+          value: {{ .Values.cors.allowedOrigins | quote }}
+        {{- end }}
+        {{- range $secretFiles }}
+        {{- if .direct }}
+        - name: {{ .env }}
+        {{- else }}
+        - name: {{ printf "%s_FILE" .env }}
+        {{- end }}
+          value: {{ printf "/app/secrets/%s" .file | quote }}
+        {{- end }}
+        {{- with .Values.tacticalrmm.webhook.username }}
+        - name: TRMM_WEBHOOK_USERNAME
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.tacticalrmm.triggers }}
+        {{- if .enabled }}
+        - name: TRMM_TRIGGERS_FILE
+          value: /app/triggers/triggers.json
+        - name: TRMM_TRIGGERS_TIMEOUT_SECONDS
+          value: {{ .timeoutSeconds | int | quote }}
+        - name: TRMM_TRIGGERS_MAX_RETRIES
+          value: {{ .maxRetries | int | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.tacticalrmm.clientCredentials }}
+        {{- if .enabled }}
+        - name: MCP_CLIENT_CREDENTIALS_ENABLED
+          value: "true"
+        - name: MCP_SERVICE_CLIENT_ID
+          value: {{ required "tacticalrmm.clientCredentials.serviceClientId is required" .serviceClientId | quote }}
+        {{- end }}
+        {{- end }}
+        {{- if .Values.metrics.enabled }}
+        - name: MCP_METRICS_ENABLED
+          value: "1"
+        {{- if or .Values.metrics.existingSecret .Values.metrics.token }}
+        - name: MCP_METRICS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ default (printf "%s-secret" (include "tacticalrmm-mcp.fullname" .)) .Values.metrics.existingSecret | quote }}
+              key: {{ ternary .Values.metrics.existingSecretKey "mcp_metrics_token" (ne .Values.metrics.existingSecret "") | quote }}
+        {{- end }}
+        {{- end }}
+        {{- if .Values.dcrAllowedRedirectUris }}
+        - name: MCP_DCR_ALLOWED_REDIRECT_URIS
+          value: {{ .Values.dcrAllowedRedirectUris | quote }}
+        {{- end }}
+        {{- if .Values.dcrAllowOpen }}
+        - name: MCP_ALLOW_OPEN_DCR
+          value: "1"
+        {{- end }}
+        {{- if .Values.dcrAllowAnyRedirect }}
+        - name: MCP_DCR_ALLOW_ANY_REDIRECT
+          value: "1"
+        {{- end }}
+        {{- with .Values.mcp }}
+        {{- if ne (toString .httpStateless) "" }}
+        - name: MCP_HTTP_STATELESS
+          value: {{ .httpStateless | quote }}
+        {{- end }}
+        {{- with .toolTimeoutSeconds }}
+        - name: MCP_TOOL_TIMEOUT_SECONDS
+          value: {{ . | toString | quote }}
+        {{- end }}
+        {{- with .httpIdleTimeoutMinutes }}
+        - name: MCP_HTTP_IDLE_TIMEOUT_MINUTES
+          value: {{ . | toString | quote }}
+        {{- end }}
+        {{- with .accessTokenTtlSeconds }}
+        - name: MCP_ACCESS_TOKEN_TTL_SECONDS
+          value: {{ . | toString | quote }}
+        {{- end }}
+        {{- with .sessionMaxAgeDays }}
+        - name: MCP_SESSION_MAX_AGE_DAYS
+          value: {{ . | toString | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.tacticalrmm.toolsets }}
+        - name: MCP_TOOLSETS
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.tacticalrmm.enabledTools }}
+        - name: MCP_ENABLED_TOOLS
+          value: {{ . | quote }}
+        {{- end }}
+        {{- if ne (toString .Values.tacticalrmm.readOnly) "" }}
+        - name: TRMM_READ_ONLY
+          value: {{ .Values.tacticalrmm.readOnly | toString | quote }}
+        {{- end }}
+        {{- if ne (toString .Values.tacticalrmm.requireHumanConfirmation) "" }}
+        - name: TRMM_REQUIRE_HUMAN_CONFIRMATION
+          value: {{ .Values.tacticalrmm.requireHumanConfirmation | toString | quote }}
+        {{- end }}
+        {{- with .Values.tacticalrmm.api }}
+        {{- with .catalog }}
+        - name: TRMM_API_CATALOG
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .maxTier }}
+        - name: TRMM_API_MAX_TIER
+          value: {{ . | quote }}
+        {{- end }}
+        {{- if ne (toString .allowAdmin) "" }}
+        - name: TRMM_API_ALLOW_ADMIN
+          value: {{ .allowAdmin | toString | quote }}
+        {{- end }}
+        {{- if ne (toString .allowDelete) "" }}
+        - name: TRMM_API_ALLOW_DELETE
+          value: {{ .allowDelete | toString | quote }}
+        {{- end }}
+        {{- if ne (toString .allowSensitiveReads) "" }}
+        - name: TRMM_API_ALLOW_SENSITIVE_READS
+          value: {{ .allowSensitiveReads | toString | quote }}
+        {{- end }}
+        {{- with .allow }}
+        - name: TRMM_API_ALLOW
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .deny }}
+        - name: TRMM_API_DENY
+          value: {{ . | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with .Values.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- with .Values.extraEnvFrom }}
+        envFrom:
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        volumeMounts:
+        - name: token-storage
+          mountPath: /app/data
+        - name: tmp
+          mountPath: /tmp
+        {{- if $secretFiles }}
+        - name: secrets
+          mountPath: /app/secrets
+          readOnly: true
+        {{- end }}
+        {{- if .Values.tacticalrmm.triggers.enabled }}
+        - name: triggers-config
+          mountPath: /app/triggers
+          readOnly: true
+        {{- end }}
+        livenessProbe:
+          {{- toYaml .Values.livenessProbe | nindent 12 }}
+        readinessProbe:
+          {{- toYaml .Values.readinessProbe | nindent 12 }}
+        resources:
+          {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+      - name: token-storage
+        {{- if .Values.persistence.enabled }}
+        persistentVolumeClaim:
+          claimName: {{ include "tacticalrmm-mcp.fullname" . }}-pvc
+        {{- else }}
+        emptyDir: {}
+        {{- end }}
+      - name: tmp
+        emptyDir: {}
+      {{- if $secretFiles }}
+      - name: secrets
+        projected:
+          defaultMode: 0440
+          sources:
+          {{- $bySecret := dict }}
+          {{- range $secretFiles }}
+          {{- $_ := set $bySecret .secret (append (get $bySecret .secret | default list) (dict "key" .key "path" .file)) }}
+          {{- end }}
+          {{- range $name, $items := $bySecret }}
+          - secret:
+              name: {{ $name | quote }}
+              items:
+              {{- toYaml $items | nindent 14 }}
+          {{- end }}
+      {{- end }}
+      {{- if .Values.tacticalrmm.triggers.enabled }}
+      - name: triggers-config
+        configMap:
+          name: {{ default (printf "%s-triggers" (include "tacticalrmm-mcp.fullname" .)) .Values.tacticalrmm.triggers.existingConfigMap | quote }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
