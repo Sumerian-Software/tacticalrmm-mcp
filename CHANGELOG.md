@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/redanthrax/tacticalrmm-mcp/releases) and Docker Hub semver tags (`redanthrax/tacticalrmm-mcp:<version>`).
 
-## [Unreleased]
+## [0.1.0-alpha.5] - 2026-12-18
 
 ### Security
 - The DataProtection key ring is encrypted at rest by default: with `TRMM_DPKEY_SECRET` (AES-256-GCM, at least 32 characters), a certificate, or DPAPI on Windows. HTTP mode refuses to start without one (`TRMM_DPKEY_UNENCRYPTED=1` for testing). The Helm chart requires `dataProtection.secret.existingSecret` or a certificate. Keys written before this stay readable; new keys are encrypted.
