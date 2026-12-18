@@ -29,6 +29,11 @@ public sealed record UserTokenEntry {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Principal { get; init; }
 
+    /// <summary>Created by the desktop /login page; stdio mode acts only as one of these.</summary>
+    [JsonPropertyName("desktop")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Desktop { get; init; }
+
     [JsonPropertyName("server_version")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ServerVersion { get; init; }

@@ -68,8 +68,8 @@ internal sealed class FileTokenStore : ITokenStore {
 
     private long NowMs => _time.GetUtcNow().ToUnixTimeMilliseconds();
 
-    public async Task<IssuedTokens> CreateSessionAsync(string tacticalRmmAccess, string? tacticalRmmRefresh, long expiresAt, string? principal = null) {
-        var entry = SessionTokens.NewSession(tacticalRmmAccess, tacticalRmmRefresh, expiresAt, NowMs, out var issued, principal);
+    public async Task<IssuedTokens> CreateSessionAsync(string tacticalRmmAccess, string? tacticalRmmRefresh, long expiresAt, string? principal = null, bool desktop = false) {
+        var entry = SessionTokens.NewSession(tacticalRmmAccess, tacticalRmmRefresh, expiresAt, NowMs, out var issued, principal) with { Desktop = desktop };
         await _fileLock.WaitAsync().ConfigureAwait(false);
         try {
             EnforceCap();
@@ -101,7 +101,7 @@ internal sealed class FileTokenStore : ITokenStore {
         }
         var now = NowMs;
         var best = _memoryCache.Values
-            .Where(e => SessionValidity.IsUsable(e, now))
+            .Where(e => e.Desktop && SessionValidity.IsUsable(e, now))
             .OrderByDescending(e => e.ExpiresAt)
             .FirstOrDefault();
         return Task.FromResult(best);
@@ -201,7 +201,8 @@ internal sealed class FileTokenStore : ITokenStore {
 
     public Task<bool> HasValidTokensAsync(CancellationToken cancellationToken = default) {
         var now = NowMs;
-        return Task.FromResult(_memoryCache.Values.Any(e => SessionValidity.IsUsable(e, now)));
+        return Task.FromResult(_memoryCache.Values.Any(e =>
+            (TokenStoreRuntime.DisableDefaultFallback || e.Desktop) && SessionValidity.IsUsable(e, now)));
     }
 
     public Task<int> GetSessionCountAsync(CancellationToken cancellationToken = default) =>

@@ -68,7 +68,7 @@ public class McpSessionInstructionsTests {
             Task.FromResult(authenticated || (ValidBearer is not null && mcpToken == ValidBearer));
 
         public Task<IssuedTokens> CreateSessionAsync(
-            string tacticalRmmAccess, string? tacticalRmmRefresh, long expiresAt, string? principal = null) =>
+            string tacticalRmmAccess, string? tacticalRmmRefresh, long expiresAt, string? principal = null, bool desktop = false) =>
             throw new NotImplementedException();
 
         public Task<UserTokenEntry?> GetTokenAsync(string mcpToken, CancellationToken cancellationToken = default) =>

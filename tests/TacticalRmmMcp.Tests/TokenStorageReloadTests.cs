@@ -33,7 +33,7 @@ public class TokenStorageReloadTests {
             // Process B: writes a session and persists to disk.
             using (var b = new FileTokenStore(MakeConfig(path), dp, NullLogger<FileTokenStore>.Instance)) {
                 var futureExpiry = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds();
-                await b.CreateSessionAsync("knox_access_xyz", "refresh_xyz", futureExpiry);
+                await b.CreateSessionAsync("knox_access_xyz", "refresh_xyz", futureExpiry, desktop: true);
             }
 
             // Wait for FileSystemWatcher debounce + reload.

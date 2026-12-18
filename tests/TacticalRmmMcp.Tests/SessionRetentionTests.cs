@@ -34,7 +34,7 @@ public class SessionRetentionTests {
         try {
             using var store = CreateStore(path);
             var expiredAccess = DateTimeOffset.UtcNow.AddHours(-1).ToUnixTimeMilliseconds();
-            var issued = await store.CreateSessionAsync("access", "refresh", expiredAccess);
+            var issued = await store.CreateSessionAsync("access", "refresh", expiredAccess, desktop: true);
 
             Assert.True(await store.IsValidSessionAsync(issued.AccessToken));
             Assert.True(await store.HasValidTokensAsync());

@@ -357,7 +357,7 @@ internal static class SignInCompletion {
                 await tokenStore.InvalidateSessionAsync(prior.SessionId).ConfigureAwait(false);
                 logger.LogInformation("Direct login replaced prior session | prior={Hint}", SecretRedactor.Hint(prior.SessionId));
             }
-            var issued = await tokenStore.CreateSessionAsync(login.Credential, string.Empty, login.ExpiresAt, login.Principal).ConfigureAwait(false);
+            var issued = await tokenStore.CreateSessionAsync(login.Credential, string.Empty, login.ExpiresAt, login.Principal, desktop: true).ConfigureAwait(false);
             logger.LogInformation("Direct login OK | mcpToken={Hint}", SecretRedactor.Hint(issued.AccessToken));
             return Results.Redirect(pending.ClientRedirectUri);
         }

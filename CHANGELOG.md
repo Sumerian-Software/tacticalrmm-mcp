@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/redanthrax/tacticalrmm-mcp/releases) and Docker Hub semver tags (`redanthrax/tacticalrmm-mcp:<version>`).
 
+## [Unreleased]
+
+### Security
+- Desktop (stdio) mode acts only as the session made by its own `/login` page. A session another local program creates through the localhost OAuth endpoints can no longer become the identity the desktop server acts as. Desktop users signed in before this change sign in once more.
+
 ## [0.1.0-alpha.3] - 2026-12-18
 
 ### Security

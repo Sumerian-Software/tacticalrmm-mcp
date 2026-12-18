@@ -47,7 +47,7 @@ public sealed class TokenLifetimeTests : IDisposable {
     [Fact]
     public async Task Access_token_stops_resolving_after_its_lifetime_but_the_session_stays() {
         using var store = CreateStore();
-        var issued = await store.CreateSessionAsync("knox_access", "refresh", InOneHour);
+        var issued = await store.CreateSessionAsync("knox_access", "refresh", InOneHour, desktop: true);
         Assert.NotNull(await store.GetTokenAsync(issued.AccessToken));
 
         _clock.Advance(TimeSpan.FromMinutes(61));
