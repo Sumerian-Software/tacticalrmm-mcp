@@ -220,6 +220,7 @@ Calls made with those tokens act as the Tactical RMM user that owns the API key.
 | `TRMM_TOKEN_STORE` | `./data/tokens.json` | File store path |
 | `TRMM_REDIS_CONNECTION` | | Redis connection string |
 | `TRMM_DPKEY_DIR` | `./data/dp-keys` | DataProtection key directory |
+| `TRMM_DPKEY_SECRET` (`_FILE`) | | Encrypts the key ring (AES-256-GCM); at least 32 characters. HTTP mode refuses to start without this or `TRMM_DPKEY_CERT_FILE`; Windows desktop uses DPAPI when neither is set. Keep it outside the data volume. `TRMM_DPKEY_UNENCRYPTED=1` skips the check (testing only) |
 | `MCP_TOOLSETS` | `default` | Toolsets to expose; see [MCP-SURFACE.md](MCP-SURFACE.md) |
 | `MCP_ENABLED_TOOLS` | | Further restrict to these tools |
 | `TRMM_READ_ONLY` | `false` | Refuse every write |

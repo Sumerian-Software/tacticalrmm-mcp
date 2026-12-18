@@ -14,7 +14,7 @@ public interface ITokenStore : IDisposable {
     /// Creates an MCP session. <c>desktop</c> is true only for the desktop /login page: in stdio mode the server acts as a desktop
     /// session, never one created through the localhost OAuth endpoints, which any local program can drive.
     /// </summary>
-    Task<IssuedTokens> CreateSessionAsync(string tacticalRmmAccess, string? tacticalRmmRefresh, long expiresAt, string? principal = null, bool desktop = false);
+    Task<IssuedTokens> CreateSessionAsync(string tacticalRmmAccess, string? tacticalRmmRefresh, long expiresAt, string? principal = null, bool desktop = false, string? clientId = null);
 
     /// <summary>Resolves an MCP bearer token; null when it is unknown, rotated away or past its lifetime.</summary>
     Task<UserTokenEntry?> GetTokenAsync(string mcpToken, CancellationToken cancellationToken = default);

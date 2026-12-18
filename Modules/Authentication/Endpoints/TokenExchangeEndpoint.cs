@@ -44,7 +44,7 @@ internal static class TokenExchangeEndpoint {
                 config, tokenStorage, flowStore, logger, code, code_verifier, client_id, redirect_uri, resource)
                 .ConfigureAwait(false),
             "refresh_token" => await HandleRefreshToken(
-                config, tokenStorage, logger, refresh_token, resource,
+                config, tokenStorage, logger, refresh_token, client_id, resource,
                 (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow().ToUnixTimeMilliseconds())
                 .ConfigureAwait(false),
             "client_credentials" => await HandleClientCredentials(
@@ -132,7 +132,8 @@ internal static class TokenExchangeEndpoint {
         }
 
         var issued = await tokenStorage.CreateSessionAsync(
-            completed.AccessToken, completed.RefreshToken, completed.UpstreamExpiresAt, completed.Principal).ConfigureAwait(false);
+            completed.AccessToken, completed.RefreshToken, completed.UpstreamExpiresAt, completed.Principal,
+            clientId: completed.ClientId).ConfigureAwait(false);
 
         return Results.Ok(new {
             access_token = issued.AccessToken,
@@ -148,6 +149,7 @@ internal static class TokenExchangeEndpoint {
         ITokenStore tokenStorage,
         ILogger logger,
         string? refresh_token,
+        string? client_id,
         string? resource,
         long nowMs) {
         if (string.IsNullOrEmpty(refresh_token)) {
@@ -181,6 +183,13 @@ internal static class TokenExchangeEndpoint {
                         SecretRedactor.Hint(refresh_token));
                     return InvalidGrant("Unknown or already-rotated refresh token");
             }
+        }
+
+        // Public clients must send client_id (RFC 6749 3.2.1); another client holding this token means it leaked.
+        if (session.ClientId is { } issuedTo && !string.Equals(client_id, issuedTo, StringComparison.Ordinal)) {
+            await tokenStorage.InvalidateSessionAsync(session.SessionId).ConfigureAwait(false);
+            logger.LogWarning("Refresh token presented by another client; session revoked | mcr={Hint}", SecretRedactor.Hint(refresh_token));
+            return InvalidGrant("The refresh token was issued to a different client; sign in again");
         }
 
         if (!SessionValidity.IsUsable(session, nowMs)) {

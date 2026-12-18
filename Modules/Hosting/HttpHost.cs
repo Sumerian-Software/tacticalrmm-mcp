@@ -43,6 +43,7 @@ internal static class HttpHost {
         string[] args, AppConfig appConfig, DateTime startedAt, string logFormat,
         Action<WebApplicationBuilder>? configure = null) {
         HttpStartupGuards.EnsureHttpModeSecurity();
+        DataProtectionKeyRing.EnsureProtectedForServer();
         HttpStartupGuards.EnsureUrlsUseTls(
             ("TRMM_URL", appConfig.TacticalRmm.Url),
             ("AUTH_BASE_URL", appConfig.AuthBaseUrl),

@@ -221,10 +221,22 @@ jobs:
         with:
           dotnet-version: '11.0.x'
 
+      # Installed only from the downloaded package after its SHA-512 matches the pin (NuGet's published packageHash).
       - name: Generate CycloneDX SBOM
+        env:
+          CYCLONEDX_VERSION: 6.2.0
+          CYCLONEDX_SHA512: 8fe9ee7b93f60855e5fc17cfe469826152e778b3baa3169c54b2faf618955b29c68383165867c60baa6515021a5079539cfff972e38eea2b5924bfc9c0164ef7
         run: |
-          dotnet tool install --global CycloneDX --version 6.2.0
-          dotnet-CycloneDX ./TacticalRmmMcp.csproj -o sbom -F Json -fn cyclonedx.json
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cyclonedx"
+          cd "$RUNNER_TEMP/cyclonedx"
+          curl -sSfL -o "cyclonedx.${CYCLONEDX_VERSION}.nupkg" \
+            "https://api.nuget.org/v3-flatcontainer/cyclonedx/${CYCLONEDX_VERSION}/cyclonedx.${CYCLONEDX_VERSION}.nupkg"
+          echo "${CYCLONEDX_SHA512}  cyclonedx.${CYCLONEDX_VERSION}.nupkg" | sha512sum -c -
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<configuration><packageSources><clear /><add key="verified" value="./" /></packageSources></configuration>\n' > nuget.config
+          dotnet tool install CycloneDX --version "${CYCLONEDX_VERSION}" --tool-path ./tool --configfile nuget.config
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/cyclonedx/tool/dotnet-CycloneDX" ./TacticalRmmMcp.csproj -o sbom -F Json -fn cyclonedx.json
 
       - name: Upload CycloneDX SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

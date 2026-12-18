@@ -24,6 +24,8 @@ services:
       TRMM_SSO_PROVIDER: ${TRMM_SSO_PROVIDER:-}
       TRMM_TOKEN_STORE: /app/data/tokens.json
       TRMM_DPKEY_DIR: /app/data/dp-keys
+      # Encrypts the key ring in ./data; startup fails without it (openssl rand -hex 32). Keep it out of ./data.
+      TRMM_DPKEY_SECRET: ${TRMM_DPKEY_SECRET:?set TRMM_DPKEY_SECRET to a random value of at least 32 characters}
       HTTP_PORT: "3000"
       AUTH_BASE_URL: ${AUTH_BASE_URL:-http://localhost:3000}
       TRMM_PUBLIC_URL: ${TRMM_PUBLIC_URL:-}

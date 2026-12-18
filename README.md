@@ -74,8 +74,8 @@ Reads are cached per sign-in session, so one user never sees another user's cach
 
 ## Security
 
-- MCP clients never see Tactical RMM tokens: they hold opaque `mcp_…` tokens that rotate.
-- Tactical RMM credentials are encrypted at rest with ASP.NET DataProtection. A certificate can protect the key ring (`TRMM_DPKEY_CERT_FILE`).
+- MCP clients never see Tactical RMM tokens: they hold opaque `mcp_…` tokens that rotate, and a refresh token only works for the client it was issued to.
+- Tactical RMM credentials are encrypted at rest with ASP.NET DataProtection, and the key ring itself is encrypted with `TRMM_DPKEY_SECRET` or a certificate (`TRMM_DPKEY_CERT_FILE`); HTTP mode won't start without one.
 - HTTP mode refuses to start with open client registration and no redirect allowlist.
 - Tool results redact secret-like fields. Alert messages, check output and other endpoint-sourced text are flagged as untrusted data.
 - See [SECURITY.md](SECURITY.md) to report a vulnerability.

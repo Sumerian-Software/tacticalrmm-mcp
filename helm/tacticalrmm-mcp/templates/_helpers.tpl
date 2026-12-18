@@ -107,6 +107,11 @@ the rest set env_FILE.
 {{- $files = append $files (dict "env" "MCP_SERVICE_CLIENT_SECRET" "secret" $ccSecret "key" "mcp_service_client_secret" "file" "mcp_service_client_secret") }}
 {{- $files = append $files (dict "env" "TRMM_SERVICE_API_KEY" "secret" $ccSecret "key" "trmm_service_api_key" "file" "trmm_service_api_key") }}
 {{- end }}
+{{- if $t.dataProtection.secret.existingSecret }}
+{{- $files = append $files (dict "env" "TRMM_DPKEY_SECRET" "secret" $t.dataProtection.secret.existingSecret "key" $t.dataProtection.secret.existingSecretKey "file" "dpkey_secret") }}
+{{- else if not (or $t.dataProtection.certificate.existingSecret $t.dataProtection.unencrypted) }}
+{{- fail "tacticalrmm.dataProtection.secret.existingSecret (or dataProtection.certificate.existingSecret) is required: the server refuses to start with an unencrypted key ring" }}
+{{- end }}
 {{- with $t.dataProtection.certificate }}
 {{- if .existingSecret }}
 {{- $files = append $files (dict "env" "TRMM_DPKEY_CERT_FILE" "secret" .existingSecret "key" .certKey "file" "dpkey_cert.pfx" "direct" true) }}

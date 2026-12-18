@@ -29,6 +29,11 @@ public sealed record UserTokenEntry {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Principal { get; init; }
 
+    /// <summary>The OAuth client the session was issued to; only that client may redeem its refresh token.</summary>
+    [JsonPropertyName("client_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ClientId { get; init; }
+
     /// <summary>Created by the desktop /login page; stdio mode acts only as one of these.</summary>
     [JsonPropertyName("desktop")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

@@ -34,7 +34,7 @@ public sealed class TacticalRmmClientTests {
         public long? LastExpiry { get; private set; }
 
         public string Backend => inner.Backend;
-        public Task<Modules.Authentication.Models.IssuedTokens> CreateSessionAsync(string a, string? r, long e, string? p = null, bool d = false) => inner.CreateSessionAsync(a, r, e, p, d);
+        public Task<Modules.Authentication.Models.IssuedTokens> CreateSessionAsync(string a, string? r, long e, string? p = null, bool d = false, string? c = null) => inner.CreateSessionAsync(a, r, e, p, d, c);
         public Task<Modules.Authentication.Models.UserTokenEntry?> GetTokenAsync(string t, CancellationToken c = default) => inner.GetTokenAsync(t, c);
         public Task<Modules.Authentication.Models.UserTokenEntry?> GetSessionAsync(string s, CancellationToken c = default) => inner.GetSessionAsync(s, c);
         public Task<Modules.Authentication.Models.UserTokenEntry?> GetDefaultTokenAsync(CancellationToken c = default) => inner.GetDefaultTokenAsync(c);

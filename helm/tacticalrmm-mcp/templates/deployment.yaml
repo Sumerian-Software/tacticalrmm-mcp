@@ -117,6 +117,10 @@ spec:
           value: {{ .Values.tacticalrmm.events.claimTimeoutMinutes | int | quote }}
         - name: TRMM_DPKEY_DIR
           value: {{ .Values.tacticalrmm.dpKeyDir | quote }}
+        {{- if .Values.tacticalrmm.dataProtection.unencrypted }}
+        - name: TRMM_DPKEY_UNENCRYPTED
+          value: "1"
+        {{- end }}
         {{- if .Values.tacticalrmm.logUpstreamErrors }}
         - name: TRMM_LOG_UPSTREAM_ERRORS
           value: "1"

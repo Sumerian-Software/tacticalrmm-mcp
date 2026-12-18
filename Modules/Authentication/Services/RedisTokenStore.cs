@@ -45,11 +45,11 @@ internal sealed class RedisTokenStore : ITokenStore {
 
     private long NowMs => _time.GetUtcNow().ToUnixTimeMilliseconds();
 
-    public async Task<IssuedTokens> CreateSessionAsync(string tacticalRmmAccess, string? tacticalRmmRefresh, long expiresAt, string? principal = null, bool desktop = false) {
+    public async Task<IssuedTokens> CreateSessionAsync(string tacticalRmmAccess, string? tacticalRmmRefresh, long expiresAt, string? principal = null, bool desktop = false, string? clientId = null) {
         await EnforceCapAsync().ConfigureAwait(false);
 
         var now = NowMs;
-        var entry = SessionTokens.NewSession(tacticalRmmAccess, tacticalRmmRefresh, expiresAt, now, out var issued, principal) with { Desktop = desktop };
+        var entry = SessionTokens.NewSession(tacticalRmmAccess, tacticalRmmRefresh, expiresAt, now, out var issued, principal) with { Desktop = desktop, ClientId = clientId };
         var tran = _db.CreateTransaction();
         var ops = new List<Task>();
         AddSessionWrites(tran, ops, entry, now);

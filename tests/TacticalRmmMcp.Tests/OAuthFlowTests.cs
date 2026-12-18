@@ -276,8 +276,19 @@ public sealed partial class OAuthFlowTests : IAsyncLifetime {
         Assert.Contains("Sign-in cancelled", await cancelled.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
+    private string _signedInClientId = "";
+
+    private async Task<HttpResponseMessage> RefreshAsync(string refresh, string? clientId) {
+        var form = new Dictionary<string, string> { ["grant_type"] = "refresh_token", ["refresh_token"] = refresh };
+        if (clientId is not null) {
+            form["client_id"] = clientId;
+        }
+        return await _client.PostAsync("/token", new FormUrlEncodedContent(form));
+    }
+
     private async Task<JsonElement> SsoSignInAsync() {
         var clientId = await RegisterClientAsync();
+        _signedInClientId = clientId;
         var (verifier, challenge) = Pkce();
         var state = await AuthorizeAsync(clientId, challenge);
         using var start = await _client.GetAsync($"/sso/start?state={state}&provider=Entra");
@@ -575,18 +586,28 @@ public sealed partial class OAuthFlowTests : IAsyncLifetime {
         var tokens = await SsoSignInAsync();
         var refresh = tokens.GetProperty("refresh_token").GetString()!;
 
-        using var refreshed = await _client.PostAsync("/token", new FormUrlEncodedContent(new Dictionary<string, string> {
-            ["grant_type"] = "refresh_token", ["refresh_token"] = refresh
-        }));
+        using var refreshed = await RefreshAsync(refresh, _signedInClientId);
         Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
         var next = (await refreshed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("refresh_token").GetString()!;
 
         _clock.Advance(TimeSpan.FromHours(6));
-        using var lapsed = await _client.PostAsync("/token", new FormUrlEncodedContent(new Dictionary<string, string> {
-            ["grant_type"] = "refresh_token", ["refresh_token"] = next
-        }));
+        using var lapsed = await RefreshAsync(next, _signedInClientId);
         Assert.Equal(HttpStatusCode.BadRequest, lapsed.StatusCode);
         Assert.Equal("invalid_grant", (await lapsed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+    }
+
+    [Theory]
+    [InlineData("other-client")]
+    [InlineData(null)]
+    public async Task A_refresh_token_presented_by_another_client_or_none_revokes_the_session(string? presentedBy) {
+        var tokens = await SsoSignInAsync();
+        var bearer = tokens.GetProperty("access_token").GetString()!;
+
+        using var stolen = await RefreshAsync(tokens.GetProperty("refresh_token").GetString()!, presentedBy);
+
+        Assert.Equal(HttpStatusCode.BadRequest, stolen.StatusCode);
+        Assert.Equal("invalid_grant", (await stolen.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        Assert.Null(await _app!.Services.GetRequiredService<ITokenStore>().GetTokenAsync(bearer));
     }
 
     [Fact]
