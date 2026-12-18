@@ -242,6 +242,7 @@ internal sealed class ApiRawAccess {
         JsonNode? body, ApiConfirmationOutcome? pending, CancellationToken cancellationToken) {
         var envelope = new JsonObject {
             ["dry_run"] = true,
+            ["request"] = op.Method + " " + path,
             ["operation"] = op.Id,
             ["tier"] = tierName,
             ["why"] = why,

@@ -1,3 +1,5 @@
-# busybox heap overflow in the shell's ifsbreakup(): fixed in 1.37.0-r33, which Alpine has published for x86_64 but not
-# yet for aarch64. The server never runs a shell. Expires so the next release after the arm64 package lands re-checks it.
+# busybox fixes published for x86_64 but not yet for aarch64: CVE-2026-38754 (shell ifsbreakup, fixed in 1.37.0-r33) and
+# CVE-2026-124747 (wget FTP resume, fixed in 1.37.0-r35). The server runs neither a shell nor wget. They expire so the
+# next release after the arm64 packages land re-checks them.
 CVE-2026-38754 exp:2026-12-31
+CVE-2026-124747 exp:2026-12-31

@@ -53,6 +53,19 @@ internal static class SignInPages {
         return Html("Sign in — Tactical RMM", body.ToString());
     }
 
+    internal static IResult Consent(AppConfig config, string state, string nonce, string requester, string principal) {
+        var body = new StringBuilder("<h1>Allow access to Tactical RMM?</h1>");
+        body.Append("<p class=\"muted\">").Append(E(config.TacticalRmm.Url)).Append("</p>");
+        body.Append("<p class=\"consent\">You signed in as <strong>").Append(E(principal)).Append("</strong>. Allowing lets <strong>")
+            .Append(E(requester)).Append("</strong> act as you in Tactical RMM. Allow only if you started this from your own MCP client just now.</p>");
+        body.Append("<form method=\"post\" action=\"").Append(E(config.TacticalRmm.SsoBaseUrl + "/continue")).Append("\">")
+            .Append("<input type=\"hidden\" name=\"state\" value=\"").Append(E(state)).Append("\">")
+            .Append("<input type=\"hidden\" name=\"nonce\" value=\"").Append(E(nonce)).Append("\">")
+            .Append("<button class=\"btn\" type=\"submit\" name=\"decision\" value=\"allow\">Allow</button>")
+            .Append("<button class=\"btn secondary\" type=\"submit\" name=\"decision\" value=\"cancel\">Cancel</button></form>");
+        return Html("Allow access — Tactical RMM", body.ToString());
+    }
+
     internal static IResult Expired() => Html("Sign-in expired",
         "<h1>This sign-in link has expired</h1><p>Start again from your MCP client (reconnect the Tactical RMM connector).</p>",
         StatusCodes.Status400BadRequest);
@@ -82,6 +95,7 @@ internal static class SignInPages {
                 body { font-family: system-ui, sans-serif; max-width: 26rem; margin: 4rem auto; padding: 0 1rem; color: #1a1a1a; line-height: 1.5; }
                 h1 { font-size: 1.35rem; }
                 .btn { display: block; width: 100%; box-sizing: border-box; margin: 0.5rem 0; padding: 0.65rem 1rem; background: #2563eb; color: #fff; text-align: center; text-decoration: none; border: 0; border-radius: 6px; font-size: 1rem; cursor: pointer; }
+                .btn.secondary { background: #e5e7eb; color: #1a1a1a; }
                 label { display: block; margin: 0.75rem 0 0.25rem; font-size: 0.9rem; }
                 input { display: block; width: 100%; box-sizing: border-box; margin-top: 0.25rem; padding: 0.5rem; font-size: 1rem; border: 1px solid #bbb; border-radius: 6px; }
                 .muted { color: #555; font-size: 0.9rem; }

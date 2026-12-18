@@ -229,6 +229,53 @@ public sealed partial class OAuthFlowTests : IAsyncLifetime {
             ["redirect_uri"] = RedirectUri
         }));
 
+    private async Task<HttpResponseMessage> ConsentAsync(HttpResponseMessage callback, string state, string decision, bool withCookie = true) {
+        var page = await callback.Content.ReadAsStringAsync();
+        var nonce = Regex.Match(page, "name=\"nonce\" value=\"([^\"]+)\"").Groups[1].Value;
+        var cookie = callback.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(SignInEndpoints.ConsentCookieName + "=", StringComparison.Ordinal));
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/sso/continue") {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["state"] = state, ["nonce"] = nonce, ["decision"] = decision })
+        };
+        if (withCookie) {
+            request.Headers.Add("Cookie", cookie.Split(';')[0]);
+        }
+        return await _client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task A_link_straight_to_sso_start_still_asks_the_user_before_issuing_a_code() {
+        var state = await AuthorizeAsync(await RegisterClientAsync(), Pkce().Challenge);
+        using (await _client.GetAsync($"/sso/start?state={state}&provider=Entra")) { }
+
+        using var callback = await SsoCallbackAsync(state, SignedInSession);
+
+        Assert.Equal(HttpStatusCode.OK, callback.StatusCode);
+        var page = await callback.Content.ReadAsStringAsync();
+        Assert.Contains("Allowing lets", page, StringComparison.Ordinal);
+        Assert.Contains("client.example", page, StringComparison.Ordinal);
+        Assert.Null(callback.Headers.Location);
+    }
+
+    [Fact]
+    public async Task Consent_needs_the_cookie_from_the_browser_that_signed_in_and_cancel_logs_out() {
+        var state = await AuthorizeAsync(await RegisterClientAsync(), Pkce().Challenge);
+        using (await _client.GetAsync($"/sso/start?state={state}&provider=Entra")) { }
+        using var callback = await SsoCallbackAsync(state, SignedInSession);
+
+        using var forged = await ConsentAsync(callback, state, "allow", withCookie: false);
+
+        Assert.Contains("come from the browser that signed in", await forged.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Null(forged.Headers.Location);
+        Assert.Contains(_trmmRequests, r => r.Request.RequestUri!.AbsolutePath == "/logout/");
+
+        var state2 = await AuthorizeAsync(await RegisterClientAsync(), Pkce().Challenge);
+        using (await _client.GetAsync($"/sso/start?state={state2}&provider=Entra")) { }
+        using var callback2 = await SsoCallbackAsync(state2, SignedInSession);
+        using var cancelled = await ConsentAsync(callback2, state2, "cancel");
+
+        Assert.Contains("Sign-in cancelled", await cancelled.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
     private async Task<JsonElement> SsoSignInAsync() {
         var clientId = await RegisterClientAsync();
         var (verifier, challenge) = Pkce();
@@ -236,7 +283,8 @@ public sealed partial class OAuthFlowTests : IAsyncLifetime {
         using var start = await _client.GetAsync($"/sso/start?state={state}&provider=Entra");
         Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
         using var callback = await SsoCallbackAsync(state, SignedInSession);
-        using var token = await ExchangeCodeAsync(clientId, CodeFrom(callback), verifier);
+        using var allowed = await ConsentAsync(callback, state, "allow");
+        using var token = await ExchangeCodeAsync(clientId, CodeFrom(allowed), verifier);
         Assert.Equal(HttpStatusCode.OK, token.StatusCode);
         return await token.Content.ReadFromJsonAsync<JsonElement>();
     }
@@ -303,9 +351,10 @@ public sealed partial class OAuthFlowTests : IAsyncLifetime {
         Assert.Equal($"{SsoBase}/callback?state={state}", form["callback_url"].ToString());
 
         using var callback = await SsoCallbackAsync(state, SignedInSession);
-        var code = CodeFrom(callback);
-        var cleared = Assert.Single(callback.Headers.GetValues("Set-Cookie"));
-        Assert.StartsWith("sessionid=;", cleared, StringComparison.Ordinal);
+        Assert.Contains(callback.Headers.GetValues("Set-Cookie"), c => c.StartsWith("sessionid=;", StringComparison.Ordinal));
+        Assert.Contains("Allowing lets", await callback.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        using var allowed = await ConsentAsync(callback, state, "allow");
+        var code = CodeFrom(allowed);
 
         using var tokenResponse = await ExchangeCodeAsync(clientId, code, verifier);
         Assert.Equal(HttpStatusCode.OK, tokenResponse.StatusCode);

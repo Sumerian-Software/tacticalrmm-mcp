@@ -168,7 +168,7 @@ public sealed class TriggerRouterTests : IDisposable {
         }
         var ex = await Assert.ThrowsAsync<ToolInputException>(() => TacticalRmmMcpTools.TrmmTriggerFire(appConfig, appConfig.TacticalRmm, options,
             dispatcher, "t", record_id: 1, dry_run: false, clock: clock, limiter: limiter));
-        Assert.Contains("in the last minute", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("too often in the last minute", ex.Message, StringComparison.Ordinal);
 
         clock.Advance(TimeSpan.FromMinutes(1));
         Assert.Contains("\"delivered\":true", await TacticalRmmMcpTools.TrmmTriggerFire(appConfig, appConfig.TacticalRmm, options, dispatcher,

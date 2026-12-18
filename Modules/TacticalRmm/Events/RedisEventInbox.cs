@@ -102,7 +102,12 @@ internal sealed class RedisEventInbox(IConnectionMultiplexer redis, EventInboxOp
         var from = query.Since is { } since && since > cutoff ? since : cutoff;
         var set = query.Statuses.Contains(EventStatus.Completed) ? keys.All : keys.Open;
         var matches = new List<EventEntry>();
+        var truncated = false;
         for (var skip = 0; matches.Count <= query.Limit; skip += PageSize) {
+            if (skip >= MaxScannedPerList) {
+                truncated = true;
+                break;
+            }
             var ids = await db.SortedSetRangeByScoreAsync(set, from.ToUnixTimeMilliseconds(), double.PositiveInfinity,
                 skip: skip, take: PageSize).WaitAsync(cancellationToken).ConfigureAwait(false);
             if (ids.Length == 0) {
@@ -114,13 +119,17 @@ internal sealed class RedisEventInbox(IConnectionMultiplexer redis, EventInboxOp
                 .Where(h => h.Length > 0)
                 .Select(h => FromHash(h).Effective(now, options.ClaimTimeout))
                 .Where(e => query.RecordType is null || e.RecordType == query.RecordType)
-                .Where(e => query.Statuses.Contains(e.Status)));
+                .Where(e => query.Statuses.Contains(e.Status))
+                .Where(e => query.Visible is null || query.Visible(e)));
             if (ids.Length < PageSize) {
                 break;
             }
         }
-        return new EventPage(matches.Take(query.Limit).ToList(), matches.Count > query.Limit);
+        return new EventPage(matches.Take(query.Limit).ToList(), truncated || matches.Count > query.Limit);
     }
+
+    // One list call reads at most this many entries, so narrow filters can't make it walk a huge inbox.
+    private const int MaxScannedPerList = 5_000;
 
     public Task<EventChangeResult> ClaimAsync(string tenant, string id, string caller, CancellationToken cancellationToken) =>
         ChangeAsync(tenant, id, ClaimScript, [caller], cancellationToken);

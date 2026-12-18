@@ -24,6 +24,7 @@
       "/core/settings*",
       "/core/codesign*",
       "/agents/*/meshcentral*",
+      "/core/urlaction*",
       "/clients/deployments*",
       "/agents/installer*",
       "/accounts/sessions*",
@@ -56,7 +57,10 @@
     "scan", "bulk", "csbulkrun", "test", "smstest", "emailtest", "email", "update", "maintenance", "wmi",
     "generate", "export", "registry", "files", "processes", "servermaintenance", "deploy"
   ],
-  "side_effect_body_flags": ["run_on_server", "email_recipients", "send_email"],
+  "side_effect_body_flags": [
+    "run_on_server", "email_recipients", "send_email",
+    "policy", "workstation_policy", "server_policy", "winupdatepolicy", "alert_template", "custom_fields", "custom_field"
+  ],
   "reference_areas": ["scripts"],
   "reference_paths": [
     "/alerts/templates*",
@@ -87,7 +91,8 @@
     { "pattern": "PATCH /logs/audit", "tier": "read-sensitive" },
     { "pattern": "PATCH /logs/debug", "tier": "read-sensitive" },
     { "pattern": "PATCH /agents/history", "tier": "read" },
-    { "pattern": "POST /reporting/templates/preview/analysis", "tier": "read" },
+    { "pattern": "POST /reporting/templates/preview/analysis", "tier": "admin" },
+    { "pattern": "POST /reporting/templates/preview", "tier": "admin" },
     { "pattern": "POST /accounts/ssoproviders/settings", "tier": "admin" },
     { "pattern": "POST /agents/{agent_id}/files/exists", "tier": "read" },
     { "pattern": "POST /agents/notes", "tier": "write" },

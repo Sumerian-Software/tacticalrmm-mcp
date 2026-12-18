@@ -61,7 +61,9 @@ internal sealed record EventEntry {
         ClaimExpired(now, timeout) ? this with { Status = EventStatus.New, ClaimedBy = null, ClaimedAt = null } : this;
 }
 
-internal sealed record EventQuery(DateTimeOffset? Since, string? RecordType, IReadOnlySet<EventStatus> Statuses, int Limit);
+/// <summary>An inbox page request. Visible is applied before Limit, so events the caller can't see never fill a page.</summary>
+internal sealed record EventQuery(
+    DateTimeOffset? Since, string? RecordType, IReadOnlySet<EventStatus> Statuses, int Limit, Func<EventEntry, bool>? Visible = null);
 
 internal sealed record EventPage(IReadOnlyList<EventEntry> Entries, bool MoreAvailable);
 

@@ -45,13 +45,14 @@ internal partial class TacticalRmmMcpTools {
         if (EventsUnavailable() is { } unavailable) {
             return unavailable;
         }
-        var query = new EventQuery(ParseSince(since), ParseRecordType(type), ParseStatuses(status),
-            limit is >= 1 and <= EventsMaxLimit ? limit : throw new ToolInputException($"limit must be 1-{EventsMaxLimit}"));
+        var max = limit is >= 1 and <= EventsMaxLimit ? limit : throw new ToolInputException($"limit must be 1-{EventsMaxLimit}");
+        var (eventSince, eventType, eventStatuses) = (ParseSince(since), ParseRecordType(type), ParseStatuses(status));
         if (await VisibleAgentsAsync(clientFactory, httpContextAccessor, cancellationToken).ConfigureAwait(false) is not { } visible) {
             return TacticalRmmMcpConstants.AuthRequiredMessage(appConfig);
         }
+        var query = new EventQuery(eventSince, eventType, eventStatuses, max, e => CanSee(e, visible));
         var page = await inbox.ListAsync(TacticalRmmReadCache.TenantKey(config), query, cancellationToken).ConfigureAwait(false);
-        var entries = page.Entries.Where(e => CanSee(e, visible)).ToList();
+        var entries = page.Entries;
         return JsonSerializer.Serialize(new {
             untrusted_data_notice = EventsUntrustedNotice,
             order = "oldest_first",
@@ -150,7 +151,7 @@ internal partial class TacticalRmmMcpTools {
     private static readonly string[] AgentIdField = ["agent_id"];
 
     /// <summary>Agent ids the signed-in Tactical RMM user can see, or null when nobody is signed in.</summary>
-    private static async Task<HashSet<string>?> VisibleAgentsAsync(
+    internal static async Task<HashSet<string>?> VisibleAgentsAsync(
         TacticalRmmClientFactory clientFactory, IHttpContextAccessor? httpContextAccessor, CancellationToken cancellationToken) {
         var client = await clientFactory.CreateClientAsync(GetContext(httpContextAccessor), cancellationToken).ConfigureAwait(false);
         if (client is null) {

@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/redanthrax/tacticalrmm-mcp/releases) and Docker Hub semver tags (`redanthrax/tacticalrmm-mcp:<version>`).
 
+## [0.1.0-alpha.3] - 2026-12-18
+
+### Security
+- Raw API paths that percent-encode a letter, digit or `-._~` are refused. The catalog matched the encoded text while Tactical RMM routed the decoded one, so `/clients/d%65ployments/` passed as a client read and `/agents/bulkrec%6Fvery/` as an agent read, even in read-only mode.
+- Writes that set an automation policy, alert template, Windows update policy or custom fields, at any depth in the body, need the user's confirmation: they end in scripts running on agents.
+- Report previews are admin-tier, URL actions are sensitive reads, and redaction masks URL action headers and bodies, secret `NAME=value` items and secrets inside JSON stored as text.
+- SSO asks the user to allow access after signing in, bound to a cookie in that browser, so a link straight to `/sso/start` can't skip the consent page.
+- Confirmation prompts show the concrete request, its target and its redacted body; command and script prompts show the shell, the account and environment variable names.
+- `trmm_set_maintenance_mode`, `trmm_update_alert` and `trmm_add_agent_note` honour `TRMM_API_DENY`/`TRMM_API_ALLOW`, and client- or site-wide maintenance and alert updates ask the user.
+- The event inbox filters what the caller can see before paging, so hidden events can't fill a page or stall the Claude Code channel; Redis listings scan at most 5,000 entries.
+- `trmm_trigger_fire` fires only for agents and alerts the caller can see, and is limited per caller as well as per trigger. Resource subscriptions accept only agents the caller can see, at most 100 per session.
+- Local sign-in reserves each attempt before calling Tactical RMM, counts only wrong passwords and codes, and evicts the oldest usernames first; duplicate session cookies are counted whatever their case.
+- The release image scan also allows CVE-2026-124747 (busybox `wget`) until 2026-12-31, for the same reason as CVE-2026-38754: the arm64 fix isn't published yet, and the server never runs `wget`.
+- Releases scan the pushed image digest before signing it, and the SBOM tool runs in its own job without the signing identity. CI and CodeQL run on `main`.
+
+### Changed
+- The Helm chart deploys with `Recreate` when the token store is a file.
+
 ## [0.1.0-alpha.2] - 2026-12-17
 
 ### Added

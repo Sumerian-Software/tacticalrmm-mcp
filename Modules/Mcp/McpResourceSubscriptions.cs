@@ -19,6 +19,8 @@ internal interface IMcpResourceNotifier {
 internal sealed class McpResourceSubscriptionRegistry : IMcpResourceNotifier {
     private static readonly JsonSerializerOptions Json = new() { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
 
+    internal const int MaxPerSession = 100;
+
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<McpServer, byte>> _subscribers = new(StringComparer.Ordinal);
 
     internal int SubscriberCount(string uri) =>
@@ -26,6 +28,10 @@ internal sealed class McpResourceSubscriptionRegistry : IMcpResourceNotifier {
 
     internal void Subscribe(McpServer server, string uri) {
         ArgumentNullException.ThrowIfNull(server);
+        if (!(_subscribers.TryGetValue(uri, out var existing) && existing.ContainsKey(server))
+            && _subscribers.Values.Count(s => s.ContainsKey(server)) >= MaxPerSession) {
+            throw new McpException($"A session can subscribe to at most {MaxPerSession} resources.");
+        }
         var set = _subscribers.GetOrAdd(uri, static _ => new ConcurrentDictionary<McpServer, byte>(ReferenceEqualityComparer.Instance));
         set[server] = 0;
     }
@@ -76,9 +82,8 @@ internal sealed class McpResourceSubscriptionRegistry : IMcpResourceNotifier {
         }
     }
 
-    internal static ValueTask<EmptyResult> HandleSubscribeAsync(
+    internal static async ValueTask<EmptyResult> HandleSubscribeAsync(
         RequestContext<SubscribeRequestParams> context, CancellationToken cancellationToken) {
-        _ = cancellationToken;
         var uri = context.Params?.Uri?.Trim();
         var services = context.Services ?? context.Server.Services
             ?? throw new InvalidOperationException("MCP subscribe request has no service provider.");
@@ -86,8 +91,23 @@ internal sealed class McpResourceSubscriptionRegistry : IMcpResourceNotifier {
         if (string.IsNullOrWhiteSpace(uri) || !TacticalRmmMcpResources.IsUriAllowed(uri, toolsets)) {
             throw new McpException($"Resource '{uri}' is not available on this deployment.");
         }
+        // Updates for an agent reveal when it alerts, so only agents the signed-in user can see may be watched.
+        const string AgentPrefix = "trmm://agents/";
+        if (uri.StartsWith(AgentPrefix, StringComparison.Ordinal)) {
+            string agentId;
+            try {
+                agentId = TacticalRmmMcpTools.AgentId(Uri.UnescapeDataString(uri[AgentPrefix.Length..]));
+            } catch (TacticalRmm.Services.ToolInputException ex) {
+                throw new McpException(ex.Message);
+            }
+            var visible = await TacticalRmmMcpTools.VisibleAgentsAsync(services.GetRequiredService<TacticalRmm.Services.TacticalRmmClientFactory>(),
+                services.GetService<IHttpContextAccessor>(), cancellationToken).ConfigureAwait(false);
+            if (visible is null || !visible.Contains(agentId)) {
+                throw new McpException($"Resource '{uri}' is not available on this deployment.");
+            }
+        }
         services.GetRequiredService<McpResourceSubscriptionRegistry>().Subscribe(context.Server, uri);
-        return ValueTask.FromResult(new EmptyResult());
+        return new EmptyResult();
     }
 
     internal static ValueTask<EmptyResult> HandleUnsubscribeAsync(

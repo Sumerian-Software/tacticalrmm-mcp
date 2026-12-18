@@ -19,4 +19,10 @@ internal class PendingAuth : IExpiring {
     public string? Resource { get; init; }
     public string? UpstreamCsrfToken { get; init; }
     public int FailedAttempts { get; init; }
+    /// <summary>The Tactical RMM sign-in SSO produced, held until the user confirms on the consent page.</summary>
+    public string? SsoCredential { get; init; }
+    public long SsoExpiresAt { get; init; }
+    public string? SsoPrincipal { get; init; }
+    /// <summary>SHA-256 of the nonce in the consent cookie, so only the browser that finished SSO can confirm.</summary>
+    public string? ConsentNonceHash { get; init; }
 }

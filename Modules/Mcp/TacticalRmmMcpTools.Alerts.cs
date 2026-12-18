@@ -88,7 +88,7 @@ internal partial class TacticalRmmMcpTools {
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = true)]
     [Description("Resolve, snooze or unsnooze one or more Tactical RMM alerts. Confirm with the user which alerts first.")]
-    public static Task<string> TrmmUpdateAlert(
+    public static async Task<string> TrmmUpdateAlert(
         TacticalRmmClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
         AppConfig appConfig,
@@ -96,6 +96,7 @@ internal partial class TacticalRmmMcpTools {
         [Description("Alert ids")] int[] ids,
         [Description("resolve, snooze or unsnooze")] string action,
         [Description("Days to snooze for (1-365), required for snooze")] int? snooze_days = null,
+        McpServer? server = null,
         CancellationToken cancellationToken = default) {
         RequireWritable(policy);
         if (ids is null || ids.Length == 0 || ids.Length > 500 || ids.Any(i => i <= 0)) {
@@ -108,8 +109,15 @@ internal partial class TacticalRmmMcpTools {
         if (verb == "snooze" && snooze_days is not (>= 1 and <= 365)) {
             throw new ToolInputException("snooze_days (1-365) is required to snooze");
         }
-        return WithClient(clientFactory, httpContextAccessor, appConfig, async client => {
-            if (verb != "unsnooze" && ids.Length > 1) {
+        var bulk = verb != "unsnooze" && ids.Length > 1;
+        var summary = $"{verb} {(ids.Length == 1 ? "alert" : $"{ids.Length.ToString(CultureInfo.InvariantCulture)} alerts")} {string.Join(", ", ids.Take(20))}"
+            + (ids.Length > 20 ? "…" : "") + (verb == "snooze" ? $" for {snooze_days!.Value.ToString(CultureInfo.InvariantCulture)} days" : "");
+        if (await TypedWriteRefusalAsync(policy, server, bulk ? "POST" : "PUT", bulk ? "/alerts/bulk/" : $"/alerts/{ids[0].ToString(CultureInfo.InvariantCulture)}/",
+                ask: verb != "unsnooze", summary, cancellationToken).ConfigureAwait(false) is { } refused) {
+            return refused;
+        }
+        return await WithClient(clientFactory, httpContextAccessor, appConfig, async client => {
+            if (bulk) {
                 await client.PostAsync<JsonElement>("/alerts/bulk/", verb == "snooze"
                         ? new { bulk_action = verb, alerts = ids, snooze_days }
                         : (object)new { bulk_action = verb, alerts = ids },
@@ -124,7 +132,7 @@ internal partial class TacticalRmmMcpTools {
             }
             await client.InvalidateCacheAsync([TacticalRmmCacheTags.Alerts, .. ids.Select(TacticalRmmCacheTags.Alert)], cancellationToken).ConfigureAwait(false);
             return ToJson(new { success = true, action = verb, ids, snooze_days = verb == "snooze" ? snooze_days : null });
-        }, cancellationToken);
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     [McpServerTool(ReadOnly = true, Idempotent = true, OpenWorld = true)]

@@ -38,6 +38,7 @@ public sealed class ChannelRemoteSourceTests : IAsyncLifetime {
         "/signin",
         "/signin/local",
         "/sso/callback",
+        "/sso/continue",
         "/sso/start",
         "/token",
         "/webhooks/tacticalrmm"

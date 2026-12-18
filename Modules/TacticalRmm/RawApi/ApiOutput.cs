@@ -15,9 +15,13 @@ internal static class ApiRedactor {
         "credential", "accesskey", "signingkey", "encryptionkey", "sharedkey"
     ];
 
+    // URL actions keep webhook credentials (e.g. an Authorization header) inside these free-text fields.
+    private static readonly string[] SecretFields = ["rest_headers", "rest_body"];
+
     internal static bool IsSecretName(string name) {
         var compact = new string([.. name.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant)]);
-        return SecretWords.Any(w => compact.Contains(w, StringComparison.Ordinal));
+        return SecretWords.Any(w => compact.Contains(w, StringComparison.Ordinal))
+            || SecretFields.Contains(name, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>Masks in place and returns how many values were masked. Nulls, booleans and empty strings are kept.</summary>
@@ -58,13 +62,34 @@ internal static class ApiRedactor {
         @"(?<=[?&](?:login|token|auth|key|apikey|access_token|code)=)[^&#\s""]+",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
+    private static readonly Regex AssignedSecret = new(
+        @"^(?<name>[A-Za-z_][A-Za-z0-9_]*)=.+$", RegexOptions.CultureInvariant | RegexOptions.Singleline, TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    /// Masks secrets inside string values: login tokens in URLs, NAME=value items (script env_vars and args) whose
+    /// name is secret-like, and JSON documents stored as text.
+    /// </summary>
     private static string? MaskUrlSecrets(JsonNode? value) {
         if (value is null || value.GetValueKind() != JsonValueKind.String) {
             return null;
         }
         var text = value.GetValue<string>();
+        if (AssignedSecret.Match(text) is { Success: true } assigned && IsSecretName(assigned.Groups["name"].Value)) {
+            return assigned.Groups["name"].Value + "=" + Mask;
+        }
+        if (text.TrimStart() is ['{' or '[', ..] && TryParse(text) is { } embedded && Redact(embedded) > 0) {
+            return embedded.ToJsonString();
+        }
         var masked = UrlSecret.Replace(text, Mask);
         return masked == text ? null : masked;
+    }
+
+    private static JsonNode? TryParse(string text) {
+        try {
+            return JsonNode.Parse(text);
+        } catch (JsonException) {
+            return null;
+        }
     }
 
     private static bool HasSecret(JsonNode? value) =>

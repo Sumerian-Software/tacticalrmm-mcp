@@ -50,6 +50,7 @@ internal sealed class MemoryEventInbox(EventInboxOptions options, TimeProvider c
                 .Where(e => query.Since is not { } since || e.ReceivedAt >= since)
                 .Where(e => query.RecordType is null || e.RecordType == query.RecordType)
                 .Where(e => query.Statuses.Contains(e.Status))
+                .Where(e => query.Visible is null || query.Visible(e))
                 .Take(query.Limit + 1)
                 .ToList();
             return Task.FromResult(new EventPage(matches.Take(query.Limit).ToList(), matches.Count > query.Limit));

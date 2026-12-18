@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text.Json;
 using ModelContextProtocol.Server;
+using TacticalRmmMcp.Modules.Authentication.Services;
 using TacticalRmmMcp.Modules.Common.Models;
 using TacticalRmmMcp.Modules.Common.Security;
 using TacticalRmmMcp.Modules.TacticalRmm.Caching;
@@ -83,6 +84,8 @@ internal partial class TacticalRmmMcpTools {
         ApiPolicy? policy = null,
         TriggerManualFireLimiter? limiter = null,
         McpServer? server = null,
+        TacticalRmmClientFactory? clientFactory = null,
+        IHttpContextAccessor? httpContextAccessor = null,
         CancellationToken cancellationToken = default) {
         if (!options.Enabled) {
             return JsonSerializer.Serialize(new {
@@ -156,6 +159,11 @@ internal partial class TacticalRmmMcpTools {
             }, EventJsonOptions);
         }
 
+        if (clientFactory is not null && await RecordRefusalAsync(clientFactory, httpContextAccessor, cleanAgentId, effectiveRecordType, record_id, cancellationToken)
+                .ConfigureAwait(false) is { } hidden) {
+            throw new ToolInputException(hidden);
+        }
+
         var outcome = await McpInteractions.TryConfirmAsync(server, $"Fire Tactical RMM MCP trigger '{trigger.Name}' to {trigger.TargetUrl.Authority}?",
             cancellationToken).ConfigureAwait(false);
         if (outcome == ElicitationOutcome.Declined
@@ -166,9 +174,10 @@ internal partial class TacticalRmmMcpTools {
                 next_step = outcome == ElicitationOutcome.Declined ? "The user declined. Nothing was sent." : NoHumanConfirmation
             }, EventJsonOptions);
         }
-        if (limiter is not null && !limiter.TryAcquire(trigger.Name)) {
+        var caller = httpContextAccessor?.HttpContext?.Items[McpAuthenticationService.McpSessionIdContextKey] as string ?? "stdio";
+        if (limiter is not null && !limiter.TryAcquire(trigger.Name, caller)) {
             throw new ToolInputException(
-                $"trigger '{trigger.Name}' was fired by hand {TriggerManualFireLimiter.MaxFires} times in the last minute; wait and try again");
+                $"trigger '{trigger.Name}' has been fired by hand too often in the last minute; wait and try again");
         }
 
         var deliveryResult = await dispatcher.DeliverAsync(new TriggerDispatchJob(trigger, cloudEventId, jsonBody), cancellationToken)
@@ -188,4 +197,28 @@ internal partial class TacticalRmmMcpTools {
 
     private static string[]? Sorted(IReadOnlySet<string>? values) =>
         values?.OrderBy(v => v, StringComparer.OrdinalIgnoreCase).ToArray();
+
+    /// <summary>Why the caller may not fire for this agent or alert (they can't see it in Tactical RMM), or null.</summary>
+    private static async Task<string?> RecordRefusalAsync(TacticalRmmClientFactory clientFactory, IHttpContextAccessor? httpContextAccessor,
+        string? agentId, string recordType, int? recordId, CancellationToken cancellationToken) {
+        if (agentId is null && recordId is null) {
+            return null;
+        }
+        if (await VisibleAgentsAsync(clientFactory, httpContextAccessor, cancellationToken).ConfigureAwait(false) is not { } visible) {
+            return "sign in to Tactical RMM before firing a trigger for an agent or alert";
+        }
+        if (agentId is not null && !visible.Contains(agentId)) {
+            return $"agent {agentId} isn't one you can see in Tactical RMM";
+        }
+        if (recordId is { } id && recordType == "alert") {
+            var client = await clientFactory.CreateClientAsync(GetContext(httpContextAccessor), cancellationToken).ConfigureAwait(false);
+            try {
+                await client!.GetAsync<JsonElement>($"/alerts/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/",
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+            } catch (TacticalRmmApiException) {
+                return $"alert {id.ToString(System.Globalization.CultureInfo.InvariantCulture)} isn't one you can see in Tactical RMM";
+            }
+        }
+        return null;
+    }
 }

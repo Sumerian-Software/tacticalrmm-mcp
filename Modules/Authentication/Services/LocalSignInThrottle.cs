@@ -11,10 +11,29 @@ internal sealed class LocalSignInThrottle(TimeProvider clock) {
     internal static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
     private const int MaxTracked = 10_000;
 
-    private readonly ConcurrentDictionary<string, Queue<DateTimeOffset>> _failures = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, List<DateTimeOffset>> _attempts = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Counts an attempt before it reaches Tactical RMM, so parallel requests can't all pass the check; false when the
+    /// username is locked. Call <see cref="Refund"/> when the attempt didn't test the password.
+    /// </summary>
+    public bool TryReserve(string username) {
+        if (_attempts.Count >= MaxTracked && !_attempts.ContainsKey(username)) {
+            EvictOldest();
+        }
+        var times = _attempts.GetOrAdd(username, _ => []);
+        lock (times) {
+            Prune(times);
+            if (times.Count >= MaxFailures) {
+                return false;
+            }
+            times.Add(clock.GetUtcNow());
+            return true;
+        }
+    }
 
     public bool IsLocked(string username) {
-        if (!_failures.TryGetValue(username, out var times)) {
+        if (!_attempts.TryGetValue(username, out var times)) {
             return false;
         }
         lock (times) {
@@ -23,25 +42,38 @@ internal sealed class LocalSignInThrottle(TimeProvider clock) {
         }
     }
 
-    public void Failed(string username) {
-        if (_failures.Count >= MaxTracked && !_failures.ContainsKey(username)) {
-            foreach (var key in _failures.Keys.Take(MaxTracked / 10)) {
-                _failures.TryRemove(key, out _);
+    public void Refund(string username) {
+        if (_attempts.TryGetValue(username, out var times)) {
+            lock (times) {
+                if (times.Count > 0) {
+                    times.RemoveAt(times.Count - 1);
+                }
             }
-        }
-        var times = _failures.GetOrAdd(username, _ => new Queue<DateTimeOffset>());
-        lock (times) {
-            Prune(times);
-            times.Enqueue(clock.GetUtcNow());
         }
     }
 
-    public void Succeeded(string username) => _failures.TryRemove(username, out _);
+    public void Succeeded(string username) => _attempts.TryRemove(username, out _);
 
-    private void Prune(Queue<DateTimeOffset> times) {
-        var cutoff = clock.GetUtcNow() - Window;
-        while (times.Count > 0 && times.Peek() < cutoff) {
-            times.Dequeue();
+    private void EvictOldest() {
+        var oldest = _attempts
+            .Select(p => (p.Key, Last: LastAttempt(p.Value)))
+            .OrderBy(p => p.Last)
+            .Take(MaxTracked / 10)
+            .Select(p => p.Key)
+            .ToList();
+        foreach (var key in oldest) {
+            _attempts.TryRemove(key, out _);
         }
+    }
+
+    private static DateTimeOffset LastAttempt(List<DateTimeOffset> times) {
+        lock (times) {
+            return times.Count > 0 ? times[^1] : DateTimeOffset.MinValue;
+        }
+    }
+
+    private void Prune(List<DateTimeOffset> times) {
+        var cutoff = clock.GetUtcNow() - Window;
+        times.RemoveAll(t => t < cutoff);
     }
 }

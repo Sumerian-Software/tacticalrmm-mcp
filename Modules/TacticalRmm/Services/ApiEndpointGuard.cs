@@ -30,6 +30,11 @@ internal static class ApiEndpointGuard {
             if (decoded is "." or ".." || (decoded != segment && decoded.IndexOfAny(['/', '\\', '%', '?', '#']) >= 0)) {
                 throw new ToolInputException("endpoint path segments must not encode '/', '\\', '%', '?' or '#', or be '.' or '..'");
             }
+            // The catalog matches the path as written but Tactical RMM routes the decoded one: "d%65ployments" would
+            // match the {id} route here and reach the "deployments" route there.
+            if (EncodesUnreserved(segment)) {
+                throw new ToolInputException("endpoint must not percent-encode letters, digits or -._~; write them as plain text");
+            }
         }
         if (new Uri("https://trmm.invalid" + path).AbsolutePath.Split('/').Length != path.Split('/').Length) {
             throw new ToolInputException("endpoint path must reach Tactical RMM unchanged");
@@ -38,5 +43,15 @@ internal static class ApiEndpointGuard {
         if (endpoint.Length > 1 && !endpoint.Split('?', 2)[0].EndsWith('/') && !endpoint.StartsWith("/reporting/assets/", StringComparison.OrdinalIgnoreCase)) {
             throw new ToolInputException("Tactical RMM paths end with '/', e.g. /agents/ or /clients/3/");
         }
+    }
+
+    private static bool EncodesUnreserved(string segment) {
+        for (var i = segment.IndexOf('%', StringComparison.Ordinal); i >= 0 && i + 2 < segment.Length; i = segment.IndexOf('%', i + 1)) {
+            if (int.TryParse(segment.AsSpan(i + 1, 2), System.Globalization.NumberStyles.HexNumber, null, out var code)
+                && (char.IsAsciiLetterOrDigit((char)code) || code is '-' or '.' or '_' or '~')) {
+                return true;
+            }
+        }
+        return false;
     }
 }

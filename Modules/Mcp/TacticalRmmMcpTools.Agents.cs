@@ -295,6 +295,9 @@ internal partial class TacticalRmmMcpTools {
         RequireWritable(policy);
         var id = AgentId(agent_id);
         var text = Blank(note) ?? throw new ToolInputException("note is required");
+        if (policy.OperatorDenial("POST", "/agents/notes/") is { } denial) {
+            throw new ToolInputException($"not allowed: {denial}");
+        }
         return WithClient(clientFactory, httpContextAccessor, appConfig, async client => {
             var result = await client.PostAsync<JsonElement>("/agents/notes/", new { agent_id = id, note = text },
                 cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -313,6 +316,7 @@ internal partial class TacticalRmmMcpTools {
         [Description("One agent id")] string? agent_id = null,
         [Description("A site id (all its agents)")] int? site_id = null,
         [Description("A client id (all its agents)")] int? client_id = null,
+        McpServer? server = null,
         CancellationToken cancellationToken = default) {
         RequireWritable(policy);
         var targets = (Blank(agent_id) is null ? 0 : 1) + (site_id is null ? 0 : 1) + (client_id is null ? 0 : 1);
@@ -323,11 +327,19 @@ internal partial class TacticalRmmMcpTools {
             JsonElement result;
             if (Blank(agent_id) is { } raw) {
                 var id = AgentId(raw);
+                if (await TypedWriteRefusalAsync(policy, server, "PUT", $"/agents/{id}/", ask: false, "", cancellationToken).ConfigureAwait(false) is { } refused) {
+                    return refused;
+                }
                 result = await client.PutAsync<JsonElement>($"/agents/{id}/", new { maintenance_mode = enabled },
                     cancellationToken: cancellationToken).ConfigureAwait(false);
                 await client.InvalidateCacheAsync([TacticalRmmCacheTags.Agent(id), TacticalRmmCacheTags.Agents], cancellationToken).ConfigureAwait(false);
             } else {
                 var (type, targetId) = site_id is { } s ? ("Site", Positive(s, "site_id")) : ("Client", Positive(client_id!.Value, "client_id"));
+                var summary = $"turn maintenance mode {(enabled ? "on" : "off")} for every agent of {type.ToLowerInvariant()} {targetId.ToString(CultureInfo.InvariantCulture)}";
+                if (await TypedWriteRefusalAsync(policy, server, "POST", "/agents/maintenance/bulk/", ask: true, summary, cancellationToken)
+                        .ConfigureAwait(false) is { } refused) {
+                    return refused;
+                }
                 result = await client.PostAsync<JsonElement>("/agents/maintenance/bulk/", new { type, id = targetId, action = enabled },
                     cancellationToken: cancellationToken).ConfigureAwait(false);
                 await client.InvalidateCacheAsync([TacticalRmmCacheTags.Resource(TacticalRmmCacheTags.AgentsArea)], cancellationToken).ConfigureAwait(false);
@@ -461,5 +473,26 @@ internal partial class TacticalRmmMcpTools {
     private static string Preview(string text) {
         var flat = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         return flat.Length <= HistoryPreviewChars ? flat : flat[..HistoryPreviewChars] + "… (full=true for all)";
+    }
+
+    /// <summary>
+    /// The operator's deny/allow rules for a typed write, then the user's confirmation when <paramref name="ask"/>: null to go
+    /// ahead, or the reply to return instead.
+    /// </summary>
+    internal static async Task<string?> TypedWriteRefusalAsync(
+        ApiPolicy policy, McpServer? server, string method, string path, bool ask, string summary, CancellationToken cancellationToken) {
+        if (policy.OperatorDenial(method, path) is { } denial) {
+            throw new ToolInputException($"not allowed: {denial}");
+        }
+        if (!ask) {
+            return null;
+        }
+        var outcome = await McpInteractions.TryConfirmAsync(server, $"Tactical RMM: {summary}?", cancellationToken).ConfigureAwait(false);
+        return outcome switch {
+            ElicitationOutcome.Confirmed => null,
+            ElicitationOutcome.Declined => ToJson(new { dry_run = true, action = summary, next_step = "The user declined. Nothing changed." }),
+            _ when policy.Options.RequireHumanConfirmation => ToJson(new { dry_run = true, action = summary, next_step = NoHumanConfirmation }),
+            _ => null
+        };
     }
 }

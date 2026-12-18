@@ -7,6 +7,11 @@ metadata:
     {{- include "tacticalrmm-mcp.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  {{- if eq .Values.tacticalrmm.tokenStore.backend "file" }}
+  # A file token store sits on a ReadWriteOnce volume: two pods can't share it mid-rollout.
+  strategy:
+    type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       {{- include "tacticalrmm-mcp.selectorLabels" . | nindent 6 }}

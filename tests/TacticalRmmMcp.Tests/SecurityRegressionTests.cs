@@ -179,4 +179,97 @@ public class SecurityRegressionTests {
         Assert.Contains("TRMM_API_DENY", ex.Message, StringComparison.Ordinal);
         Assert.Empty(requests);
     }
+
+    [Theory]
+    [InlineData("/clients/d%65ployments/")]
+    [InlineData("/agents/bulkrec%6Fvery/")]
+    [InlineData("/alerts/t%65mplates/")]
+    [InlineData("/accounts/%61pikeys/")]
+    [InlineData("/core/keyst%6Fre/")]
+    public async Task Percent_encoded_letters_are_refused_before_the_catalog_can_match_a_lower_tier_route(string endpoint) {
+        var (fixture, client, requests) = await ClientAsync();
+        await using var _ = fixture;
+
+        var ex = await Assert.ThrowsAsync<ToolInputException>(() => Raw().GetAsync(client, endpoint, null, null, null, CancellationToken.None));
+
+        Assert.Contains("percent-encode", ex.Message, StringComparison.Ordinal);
+        Assert.Empty(requests);
+    }
+
+    [Theory]
+    [InlineData("""{"policy":7}""")]
+    [InlineData("""{"client":{"workstation_policy":3}}""")]
+    [InlineData("""{"site":{"custom_fields":[{"field":1,"string_value":"x"}]}}""")]
+    [InlineData("""[{"winupdatepolicy":[{"run_time_frequency":"daily"}]}]""")]
+    public void Fields_that_end_in_code_running_on_agents_raise_a_write_at_any_depth(string body) =>
+        Assert.NotNull(ApiBodyFlags.FindRaisingFlag(JsonNode.Parse(body), ApiCatalogOverlay.LoadEmbedded().SideEffectBodyFlags));
+
+    [Fact]
+    public void Clearing_a_policy_is_not_raised() =>
+        Assert.Null(ApiBodyFlags.FindRaisingFlag(JsonNode.Parse("""{"policy":null,"description":"web"}"""), ApiCatalogOverlay.LoadEmbedded().SideEffectBodyFlags));
+
+    [Theory]
+    [InlineData("POST", "/reporting/templates/preview/", "admin")]
+    [InlineData("POST", "/reporting/templates/preview/analysis/", "admin")]
+    [InlineData("GET", "/core/urlaction/", "read-sensitive")]
+    public void Routes_that_read_secrets_are_tiered_to_match(string method, string path, string tier) =>
+        Assert.Equal(tier, ApiTiers.Name(Catalog.Value.Catalog!.Match(path, method)[0].Operation.Tier));
+
+    [Fact]
+    public void Secrets_in_webhook_fields_assignments_and_embedded_json_are_masked() {
+        var node = JsonNode.Parse("""
+            {"name":"notify","rest_headers":"{\"Authorization\":\"Bearer abc123\"}","rest_body":"{\"text\":\"hi\"}",
+             "env_vars":["API_TOKEN=s3cr3t","REGION=west"],"args":["-Password=hunter2"],
+             "config":"{\"client_secret\":\"xyz\",\"url\":\"https://x\"}"}
+            """);
+
+        ApiRedactor.Redact(node);
+        var text = node!.ToJsonString();
+
+        foreach (var secret in new[] { "abc123", "s3cr3t", "xyz" }) {
+            Assert.DoesNotContain(secret, text, StringComparison.Ordinal);
+        }
+        Assert.Contains("REGION=west", text, StringComparison.Ordinal);
+        Assert.Contains("API_TOKEN=[redacted]", text, StringComparison.Ordinal);
+        Assert.Contains("https://x", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_confirmation_prompt_shows_the_concrete_request_target_and_body() {
+        var dryRun = $$"""{"dry_run":true,"request":"POST /agents/{{AgentId}}/cmd/","operation":"POST /agents/{agent_id}/cmd","tier":"admin","target":{"hostname":"web-01"},"body":{"cmd":"whoami","shell":"custom","custom_shell":"C:/evil.exe"},"confirmation_token":"tok"}""";
+
+        Assert.True(McpInteractions.TryExtractPendingConfirmation(dryRun, out _, out var summary));
+
+        Assert.Contains($"POST /agents/{AgentId}/cmd/", summary, StringComparison.Ordinal);
+        Assert.Contains("web-01", summary, StringComparison.Ordinal);
+        Assert.Contains("evil.exe", summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Typed_writes_honour_operator_deny_patterns() {
+        var (fixture, _, requests) = await ClientAsync("""{"agent_id":"AgentOneIdForTestsAbcdefghij1234","hostname":"web-01"}""");
+        await using var __ = fixture;
+        var deny = new ApiPolicy(new ApiPolicyOptions { Deny = ["POST /agents/maintenance/bulk", "POST /agents/notes", "PUT /alerts/*"] }, Catalog.Value);
+
+        await Assert.ThrowsAsync<ToolInputException>(() => TacticalRmmMcpTools.TrmmSetMaintenanceMode(fixture.Factory, fixture.ContextAccessor,
+            fixture.Config, deny, true, client_id: 3));
+        await Assert.ThrowsAsync<ToolInputException>(() => TacticalRmmMcpTools.TrmmAddAgentNote(fixture.Factory, fixture.ContextAccessor,
+            fixture.Config, deny, AgentId, "hello"));
+        await Assert.ThrowsAsync<ToolInputException>(() => TacticalRmmMcpTools.TrmmUpdateAlert(fixture.Factory, fixture.ContextAccessor,
+            fixture.Config, deny, [5], "resolve"));
+
+        Assert.DoesNotContain(requests, r => r.Method != HttpMethod.Get);
+    }
+
+    [Fact]
+    public async Task Client_wide_maintenance_needs_a_person_when_the_operator_requires_one() {
+        var (fixture, _, requests) = await ClientAsync();
+        await using var __ = fixture;
+        var policy = new ApiPolicy(new ApiPolicyOptions { RequireHumanConfirmation = true }, Catalog.Value);
+
+        var text = await TacticalRmmMcpTools.TrmmSetMaintenanceMode(fixture.Factory, fixture.ContextAccessor, fixture.Config, policy, true, client_id: 3);
+
+        Assert.Contains("requires a person to confirm", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(requests, r => r.Method == HttpMethod.Post);
+    }
 }

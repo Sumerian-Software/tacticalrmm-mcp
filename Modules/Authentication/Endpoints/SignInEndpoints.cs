@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using TacticalRmmMcp.Modules.Authentication.Models;
 using TacticalRmmMcp.Modules.Authentication.Services;
@@ -23,7 +24,12 @@ internal static class SignInEndpoints {
         app.MapPost("/signin/local", Local).DisableAntiforgery().RequireRateLimiting(LocalSignInRateLimitPolicy);
         app.MapGet("/sso/start", SsoStart).RequireRateLimiting("oauth");
         app.MapGet("/sso/callback", SsoCallback).RequireRateLimiting("oauth");
+        app.MapPost("/sso/continue", SsoContinue).DisableAntiforgery().RequireRateLimiting("oauth");
     }
+
+    internal const string ConsentCookieName = "trmm_mcp_consent";
+
+    private static string NonceHash(string nonce) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(nonce)));
 
     internal static string NewState() =>
         Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLower(CultureInfo.InvariantCulture);
@@ -93,7 +99,7 @@ internal static class SignInEndpoints {
             return SignInPages.Chooser(config, state!, [], null, "Enter your Tactical RMM username and password.", requester);
         }
         var user = username.Trim();
-        if (throttle.IsLocked(user)) {
+        if (!throttle.TryReserve(user)) {
             logger.LogWarning("Local sign-in throttled for a username | state={StateHint}", SecretRedactor.Hint(state));
             flowStore.AddPending(state!, pending);
             return SignInPages.Chooser(config, state!, [], null,
@@ -106,7 +112,12 @@ internal static class SignInEndpoints {
             return await SignInCompletion.CompleteAsync(pending, login, tokenStore, flowStore, logger).ConfigureAwait(false);
         } catch (TacticalRmmSignInException ex) {
             logger.LogWarning("Local sign-in refused | code={Code}", ex.Code);
-            throttle.Failed(user);
+            // Only a wrong password or code is a guess; a Tactical RMM throttle or missing TOTP must not lock the user out.
+            if (ex.Code is not ("bad_credentials" or "bad_totp")) {
+                throttle.Refund(user);
+                flowStore.AddPending(state!, pending);
+                return SignInPages.Chooser(config, state!, [], null, ex.Message, requester);
+            }
             var next = AfterFailedAttempt(pending);
             if (next.FailedAttempts >= MaxLocalAttempts) {
                 return SignInPages.Failed(config, "Too many failed attempts for this sign-in. Start again from your MCP client.", null);
@@ -114,6 +125,7 @@ internal static class SignInEndpoints {
             flowStore.AddPending(state!, next);
             return SignInPages.Chooser(config, state!, [], null, ex.Message, requester);
         } catch (HttpRequestException) {
+            throttle.Refund(user);
             flowStore.AddPending(state!, pending);
             return SignInPages.Chooser(config, state!, [], null, "Tactical RMM could not be reached. Try again.", requester);
         }
@@ -191,7 +203,14 @@ internal static class SignInEndpoints {
         try {
             var login = await signIn.ExchangeSsoSessionAsync(session, pending.UpstreamCsrfToken, cancellationToken).ConfigureAwait(false);
             logger.LogInformation("SSO sign-in OK | state={StateHint}", SecretRedactor.Hint(state));
-            return await SignInCompletion.CompleteAsync(pending, login, tokenStore, flowStore, logger).ConfigureAwait(false);
+            if (pending.IsDirectLogin) {
+                return await SignInCompletion.CompleteAsync(pending, login, tokenStore, flowStore, logger).ConfigureAwait(false);
+            }
+            // A link straight to /sso/start skips /signin, so the user confirms here, after SSO, before any code is issued.
+            var nonce = NewState();
+            flowStore.AddPending(state!, WithSsoLogin(pending, login, NonceHash(nonce)));
+            http.Response.Cookies.Append(ConsentCookieName, nonce, ConsentCookie(config));
+            return SignInPages.Consent(config, state!, nonce, Requester(pending), login.Principal);
         } catch (Exception ex) when (ex is TacticalRmmSignInException or HttpRequestException or System.Text.Json.JsonException) {
             logger.LogWarning("SSO token exchange failed | code={Code}", (ex as TacticalRmmSignInException)?.Code ?? ex.GetType().Name);
             return SignInPages.Failed(config, ex is TacticalRmmSignInException ? ex.Message : "Tactical RMM could not be reached.", null);
@@ -203,6 +222,72 @@ internal static class SignInEndpoints {
         Uri.TryCreate(config.TacticalRmm.SsoBaseUrl, UriKind.Absolute, out var uri) &&
         (uri.Host.Equals(config.TacticalRmm.SsoCookieDomain, StringComparison.OrdinalIgnoreCase) ||
          uri.Host.EndsWith("." + config.TacticalRmm.SsoCookieDomain, StringComparison.OrdinalIgnoreCase));
+
+    private static async Task<IResult> SsoContinue(
+        HttpContext http,
+        AppConfig config,
+        IOAuthFlowStore flowStore,
+        ITokenStore tokenStore,
+        TacticalRmmSignIn signIn,
+        ILogger<SignInMarker> logger,
+        [FromForm] string? state,
+        [FromForm] string? nonce,
+        [FromForm] string? decision,
+        CancellationToken cancellationToken) {
+        if (!TryTake(flowStore, state, out var pending) || pending.SsoCredential is not { } credential || pending.ConsentNonceHash is null) {
+            return SignInPages.Expired();
+        }
+        var cookie = http.Request.Cookies[ConsentCookieName];
+        http.Response.Cookies.Delete(ConsentCookieName, ConsentCookie(config));
+        var confirmed = cookie is not null && nonce is not null
+            && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(cookie), Encoding.ASCII.GetBytes(nonce))
+            && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(NonceHash(cookie)), Encoding.ASCII.GetBytes(pending.ConsentNonceHash));
+        if (!confirmed || decision != "allow") {
+            logger.LogWarning("SSO sign-in not confirmed | reason={Reason} state={StateHint}",
+                confirmed ? "declined" : "nonce", SecretRedactor.Hint(state));
+            await TryLogoutAsync(signIn, credential, cancellationToken).ConfigureAwait(false);
+            return SignInPages.Failed(config, confirmed
+                ? "Sign-in cancelled. Nothing was given access."
+                : "This confirmation didn't come from the browser that signed in. Start again from your MCP client.", null);
+        }
+        var login = new TacticalRmmLogin(credential, pending.SsoExpiresAt, pending.SsoPrincipal ?? "");
+        return await SignInCompletion.CompleteAsync(pending, login, tokenStore, flowStore, logger).ConfigureAwait(false);
+    }
+
+    private static async Task TryLogoutAsync(TacticalRmmSignIn signIn, string credential, CancellationToken cancellationToken) {
+        try {
+            await signIn.LogoutAsync(credential, cancellationToken).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is TacticalRmmSignInException or HttpRequestException) {
+        }
+    }
+
+    private static PendingAuth WithSsoLogin(PendingAuth p, TacticalRmmLogin login, string nonceHash) {
+        var copy = Copy(p, p.UpstreamCsrfToken, p.FailedAttempts);
+        return new PendingAuth {
+            ClientRedirectUri = copy.ClientRedirectUri,
+            ClientState = copy.ClientState,
+            ClientCodeChallenge = copy.ClientCodeChallenge,
+            ClientCode = copy.ClientCode,
+            Expires = copy.Expires,
+            IsDirectLogin = copy.IsDirectLogin,
+            ClientId = copy.ClientId,
+            Resource = copy.Resource,
+            UpstreamCsrfToken = copy.UpstreamCsrfToken,
+            FailedAttempts = copy.FailedAttempts,
+            SsoCredential = login.Credential,
+            SsoExpiresAt = login.ExpiresAt,
+            SsoPrincipal = login.Principal,
+            ConsentNonceHash = nonceHash
+        };
+    }
+
+    private static CookieOptions ConsentCookie(AppConfig config) => new() {
+        Path = "/sso",
+        HttpOnly = true,
+        Secure = config.TacticalRmm.SsoBaseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase),
+        SameSite = SameSiteMode.Strict,
+        IsEssential = true
+    };
 
     internal static CookieOptions SessionCookie(AppConfig config) => new() {
         Domain = config.TacticalRmm.SsoCookieDomain,
@@ -239,7 +324,7 @@ internal static class SignInEndpoints {
     // A sibling host on the cookie domain could plant its own session with a narrower Path, which browsers send first.
     internal static int CookieCount(HttpRequest request, string name) =>
         request.Headers.Cookie.SelectMany(h => (h ?? "").Split(';'))
-            .Count(c => c.TrimStart().StartsWith(name + "=", StringComparison.Ordinal));
+            .Count(c => c.TrimStart().StartsWith(name + "=", StringComparison.OrdinalIgnoreCase));
 
     private static PendingAuth AfterFailedAttempt(PendingAuth p) => Copy(p, p.UpstreamCsrfToken, p.FailedAttempts + 1);
 
@@ -253,7 +338,11 @@ internal static class SignInEndpoints {
         ClientId = p.ClientId,
         Resource = p.Resource,
         UpstreamCsrfToken = csrf,
-        FailedAttempts = failedAttempts
+        FailedAttempts = failedAttempts,
+        SsoCredential = p.SsoCredential,
+        SsoExpiresAt = p.SsoExpiresAt,
+        SsoPrincipal = p.SsoPrincipal,
+        ConsentNonceHash = p.ConsentNonceHash
     };
 
     internal sealed class SignInMarker { }

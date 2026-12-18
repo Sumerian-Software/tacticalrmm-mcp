@@ -71,6 +71,10 @@ internal static class McpInteractions {
         }
     }
 
+    private const int PromptDetailChars = 600;
+
+    private static string Clip(string text) => text.Length <= PromptDetailChars ? text : text[..PromptDetailChars] + "…";
+
     internal static bool TryExtractPendingConfirmation(string json, out string token, out string summary) {
         token = "";
         summary = "";
@@ -93,9 +97,20 @@ internal static class McpInteractions {
             var reason = root.TryGetProperty("reason", out var reasonEl) && reasonEl.ValueKind == JsonValueKind.String
                 ? reasonEl.GetString()
                 : null;
-            summary = reason is { Length: > 0 }
-                ? $"Confirm Tactical RMM {op} (risk tier: {tier}). Reason: {reason}"
-                : $"Confirm Tactical RMM {op} (risk tier: {tier}).";
+            var request = root.TryGetProperty("request", out var requestEl) && requestEl.ValueKind == JsonValueKind.String
+                ? requestEl.GetString()
+                : op;
+            var text = new System.Text.StringBuilder($"Confirm Tactical RMM {request} (risk tier: {tier}).");
+            if (reason is { Length: > 0 }) {
+                text.Append(" Reason: ").Append(reason);
+            }
+            if (root.TryGetProperty("target", out var target) && target.ValueKind != JsonValueKind.Null) {
+                text.Append("\nTarget: ").Append(Clip(target.GetRawText()));
+            }
+            if (root.TryGetProperty("body", out var body) && body.ValueKind != JsonValueKind.Null) {
+                text.Append("\nBody: ").Append(Clip(body.GetRawText()));
+            }
+            summary = text.ToString();
             return true;
         } catch (JsonException) {
             return false;

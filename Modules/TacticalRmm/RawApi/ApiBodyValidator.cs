@@ -170,18 +170,14 @@ internal static class ApiBodyValidator {
 
 /// <summary>Finds body flags that make Tactical RMM send email, SMS or surveys, which raise a write to side-effect.</summary>
 internal static class ApiBodyFlags {
-    internal static string? FindRaisingFlag(JsonNode? body, IReadOnlyList<string> patterns) {
-        IEnumerable<JsonObject> items = body switch {
-            JsonObject single => [single],
-            JsonArray array => array.OfType<JsonObject>(),
-            _ => []
-        };
-        return items
-            .SelectMany(item => item)
-            .Where(p => patterns.Any(pattern => ApiText.GlobMatch(pattern, p.Key)) && IsTruthy(p.Value))
-            .Select(p => p.Key)
-            .FirstOrDefault();
-    }
+    /// <summary>The first field at any depth whose name matches a pattern and whose value is set.</summary>
+    internal static string? FindRaisingFlag(JsonNode? body, IReadOnlyList<string> patterns) => body switch {
+        JsonObject obj => obj
+            .Select(p => patterns.Any(pattern => ApiText.GlobMatch(pattern, p.Key)) && IsTruthy(p.Value) ? p.Key : FindRaisingFlag(p.Value, patterns))
+            .FirstOrDefault(found => found is not null),
+        JsonArray array => array.Select(item => FindRaisingFlag(item, patterns)).FirstOrDefault(found => found is not null),
+        _ => null
+    };
 
     internal static bool IsTruthy(JsonNode? value) =>
         value switch {

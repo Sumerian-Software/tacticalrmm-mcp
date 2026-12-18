@@ -48,7 +48,8 @@ internal partial class TacticalRmmMcpTools {
         var seconds = AgentWait(timeout, limits);
         var body = new { shell = sh, cmd, timeout = seconds, custom_shell = Blank(custom_shell), run_as_user };
         return RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, confirm, "POST", $"/agents/{id}/cmd/", id,
-            $"run `{cmd}` with {sh} on agent {id}", body, cancellationToken, AgentRequestTimeout(seconds));
+            $"run `{cmd}` with {(sh == "custom" ? $"custom shell {custom_shell}" : sh)} as {(run_as_user ? "the logged-in user" : "SYSTEM/root")} on agent {id}",
+            body, cancellationToken, AgentRequestTimeout(seconds));
     }
 
     [McpServerTool(ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
@@ -82,7 +83,9 @@ internal partial class TacticalRmmMcpTools {
             run_on_server = false
         };
         return RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, confirm, "POST", $"/agents/{id}/runscript/", id,
-            $"run script {script.ToString(CultureInfo.InvariantCulture)} on agent {id}" + (args is { Length: > 0 } ? $" with args {string.Join(' ', args)}" : ""),
+            $"run script {script.ToString(CultureInfo.InvariantCulture)} as {(run_as_user ? "the logged-in user" : "SYSTEM/root")} on agent {id}"
+                + (args is { Length: > 0 } ? $" with args {string.Join(' ', args)}" : "")
+                + (env_vars is { Length: > 0 } ? $" and environment variables {string.Join(", ", env_vars.Select(v => v.Split('=', 2)[0]))}" : ""),
             body, cancellationToken, AgentRequestTimeout(seconds));
     }
 
