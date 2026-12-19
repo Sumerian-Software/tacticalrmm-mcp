@@ -23,8 +23,9 @@ All tools are prefixed `trmm_`. They run as the signed-in Tactical RMM user, so 
 
 Tools in `actions` change real endpoints. Each one:
 
-- Without `confirm=true`, returns a preview naming the agent (with its hostname) and exactly what would run. If the MCP client supports elicitation, the user is asked directly instead.
-- Runs only with `confirm=true` (or an accepted elicitation).
+- If the MCP client supports elicitation, asks the user directly, and runs only if they accept.
+- Otherwise returns a preview naming the agent (with its hostname) and exactly what would run, with a `confirmation_token`. It runs only when the same call is repeated with `confirm=true` and that token, which works once, for that exact action and session, within 5 minutes. `confirm=true` on a first call only previews.
+- The token proves a preview was returned, not that a person saw it: without elicitation, `confirm` is still the model's word. Set `TRMM_REQUIRE_HUMAN_CONFIRMATION=true` to refuse actions unless the user confirms through elicitation, or put an approval step in front of the server.
 - Is refused when `TRMM_READ_ONLY=true` or when `TRMM_API_DENY` matches its endpoint, for example `TRMM_API_DENY=POST /agents/*/cmd`.
 
 Turn the toolset on only for deployments whose users should be able to run commands through an assistant. Tactical RMM's role permissions (Send command, Run scripts, Reboot, …) still apply on top.

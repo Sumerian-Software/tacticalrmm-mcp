@@ -245,15 +245,17 @@ public sealed class TacticalRmmClientTests {
             : Json("\"nt authority\\\\system\""));
         await using var _ = fixture;
 
+        var tokens = ActionTokens();
         var preview = JsonElement.Parse(await TacticalRmmMcpTools.TrmmRunCommand(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable,
-            "AgentOneIdForTestsAbcdefghij1234", "whoami", "cmd"));
+            "AgentOneIdForTestsAbcdefghij1234", "whoami", "cmd", timeout: 45, tokens: tokens));
 
         Assert.True(preview.GetProperty("dry_run").GetBoolean());
         Assert.Contains("web-01", preview.GetProperty("action").GetString(), StringComparison.Ordinal);
         Assert.DoesNotContain(rec.Requests, r => r.Method == HttpMethod.Post);
 
         var ran = JsonElement.Parse(await TacticalRmmMcpTools.TrmmRunCommand(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable,
-            "AgentOneIdForTestsAbcdefghij1234", "whoami", "cmd", timeout: 45, confirm: true));
+            "AgentOneIdForTestsAbcdefghij1234", "whoami", "cmd", timeout: 45, confirm: true,
+            confirmation_token: preview.GetProperty("confirmation_token").GetString(), tokens: tokens));
 
         Assert.True(ran.GetProperty("executed").GetBoolean());
         var post = Assert.Single(rec.Requests, r => r.Method == HttpMethod.Post);
@@ -264,6 +266,42 @@ public sealed class TacticalRmmClientTests {
         Assert.Equal(45, body.GetProperty("timeout").GetInt32());
         Assert.False(body.GetProperty("run_as_user").GetBoolean());
     }
+
+    [Fact]
+    public async Task Confirm_without_the_previews_token_only_previews() {
+        var (fixture, rec) = await ToolsAsync(r => r.Method == HttpMethod.Get
+            ? Json("""{"agent_id":"AgentOneIdForTestsAbcdefghij1234","hostname":"web-01"}""")
+            : Json("\"ok\""));
+        await using var _ = fixture;
+        var tokens = ActionTokens();
+
+        var direct = JsonElement.Parse(await TacticalRmmMcpTools.TrmmRunCommand(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable,
+            "AgentOneIdForTestsAbcdefghij1234", "whoami", "cmd", confirm: true, tokens: tokens));
+        Assert.True(direct.GetProperty("dry_run").GetBoolean());
+        Assert.False(string.IsNullOrEmpty(direct.GetProperty("confirmation_token").GetString()));
+
+        var other = JsonElement.Parse(await TacticalRmmMcpTools.TrmmRunCommand(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable,
+            "AgentOneIdForTestsAbcdefghij1234", "hostname", "cmd", confirm: true,
+            confirmation_token: direct.GetProperty("confirmation_token").GetString(), tokens: tokens));
+        Assert.True(other.GetProperty("dry_run").GetBoolean());
+        Assert.Contains("different action", other.GetProperty("next_step").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(rec.Requests, r => r.Method == HttpMethod.Post);
+
+        var token = direct.GetProperty("confirmation_token").GetString();
+        var ran = JsonElement.Parse(await TacticalRmmMcpTools.TrmmRunCommand(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable,
+            "AgentOneIdForTestsAbcdefghij1234", "whoami", "cmd", confirm: true, confirmation_token: token, tokens: tokens));
+        Assert.True(ran.GetProperty("executed").GetBoolean());
+
+        var again = JsonElement.Parse(await TacticalRmmMcpTools.TrmmRunCommand(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable,
+            "AgentOneIdForTestsAbcdefghij1234", "whoami", "cmd", confirm: true, confirmation_token: token, tokens: tokens));
+        Assert.True(again.GetProperty("dry_run").GetBoolean());
+        Assert.Contains("already used", again.GetProperty("next_step").GetString(), StringComparison.Ordinal);
+        Assert.Single(rec.Requests, r => r.Method == HttpMethod.Post);
+    }
+
+    private static ApiConfirmationTokens ActionTokens() =>
+        new(Microsoft.AspNetCore.DataProtection.DataProtectionProvider.Create("TacticalRmmMcp.Tests"),
+            new MemoryApiConfirmationReplayStore(TimeProvider.System), TimeProvider.System);
 
     [Fact]
     public async Task Actions_honour_read_only_and_operator_denials_before_calling_TacticalRmm() {
@@ -287,8 +325,15 @@ public sealed class TacticalRmmClientTests {
         var (fixture, rec) = await ToolsAsync(r => r.Method == HttpMethod.Get ? Json("""{"hostname":"h"}""") : Json("\"ok\""));
         await using var _ = fixture;
 
-        await TacticalRmmMcpTools.TrmmRebootAgent(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable, "AgentOneIdForTestsAbcdefghij1234", confirm: true);
-        await TacticalRmmMcpTools.TrmmRebootAgent(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable, "AgentOneIdForTestsAbcdefghij1234", at: "2026-12-20T22:30", confirm: true);
+        var tokens = ActionTokens();
+        async Task RebootAsync(string? at) {
+            var preview = JsonElement.Parse(await TacticalRmmMcpTools.TrmmRebootAgent(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable,
+                "AgentOneIdForTestsAbcdefghij1234", at: at, tokens: tokens));
+            await TacticalRmmMcpTools.TrmmRebootAgent(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable, "AgentOneIdForTestsAbcdefghij1234",
+                at: at, confirm: true, confirmation_token: preview.GetProperty("confirmation_token").GetString(), tokens: tokens);
+        }
+        await RebootAsync(null);
+        await RebootAsync("2026-12-20T22:30");
 
         var writes = rec.Requests.Where(r => r.Method != HttpMethod.Get).ToList();
         Assert.Equal([HttpMethod.Post, HttpMethod.Patch], writes.Select(r => r.Method));
