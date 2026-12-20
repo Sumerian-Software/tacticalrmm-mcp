@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/redanthrax/tacticalrmm-mcp/releases) and Docker Hub semver tags (`redanthrax/tacticalrmm-mcp:<version>`).
 
+## [0.1.0-alpha.6] - 2026-12-19
+
+### Security
+- Action tools (run command, run script, reboot, services, checks, tasks, Windows updates, recovery) no longer run on `confirm=true` alone when the client can't ask the user. The preview returns a `confirmation_token`, and the action runs only when the same call comes back with `confirm=true` and that token: once, for that exact action and session, within 5 minutes. The token proves a preview was returned, not that a person saw it; `TRMM_REQUIRE_HUMAN_CONFIRMATION=true` still requires the user's own confirmation.
+
 ## [0.1.0-alpha.5] - 2026-12-18
 
 ### Security
