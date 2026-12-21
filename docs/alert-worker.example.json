@@ -1,0 +1,42 @@
+{
+  "rules": [
+    {
+      "name": "spooler-stopped",
+      "enabled": true,
+      "events": ["alert.failure"],
+      "conditions": {
+        "severities": ["error", "warning"],
+        "alert_types": ["check"]
+      },
+      "prompt": "A service check failed. Find out which service, whether it is still stopped, and what the event log says about why. If the Print Spooler (Spooler) is stopped and nothing suggests a deeper fault, propose restarting it.",
+      "read_tools": ["trmm_get_alert", "trmm_get_agent", "trmm_list_agent_checks", "trmm_list_agent_services", "trmm_get_event_log", "trmm_get_agent_history"],
+      "propose_tools": ["trmm_service_action"],
+      "add_note": true
+    },
+    {
+      "name": "servers-offline",
+      "enabled": true,
+      "events": ["alert.failure"],
+      "conditions": {
+        "severities": ["error"],
+        "alert_types": ["availability"]
+      },
+      "prompt": "A server stopped checking in. Summarise when it was last seen, its recent history and any related alerts on the same client, and what a technician should check first. Don't propose anything.",
+      "add_note": true,
+      "max_tokens": 30000
+    },
+    {
+      "name": "low-disk-cleanup",
+      "enabled": false,
+      "events": ["alert.failure"],
+      "conditions": {
+        "alert_types": ["check"],
+        "exclude_agent_ids": ["AgentIdOfAFileServerThatIsAlwaysFull"]
+      },
+      "prompt": "A disk space check failed. Confirm which drive and how full it is. If the library has a disk cleanup script, propose running it with arguments for that drive.",
+      "propose_tools": ["trmm_run_script"],
+      "model": "a-larger-model-for-this-rule",
+      "timeout_seconds": 300
+    }
+  ]
+}

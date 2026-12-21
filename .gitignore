@@ -118,6 +118,7 @@ data/
 !schema/tacticalrmm-openapi.json
 !Modules/TacticalRmm/Catalog/api-overlay.json
 !tests/TacticalRmmMcp.Tests/Fixtures/openapi-fixture.json
+!docs/*.example.json
 !docs/triggers.example.json
 
 # Secrets (never commit these)
