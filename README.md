@@ -40,6 +40,7 @@ Release history is in [GitHub Releases](https://github.com/Sumerian-Software/tac
 |---|---|
 | [Setup & Deployment](docs/SETUP.md) | Sign-in and SSO (both deployment options, troubleshooting), stdio, Docker, Helm, alert webhook, configuration reference |
 | [MCP Surface](docs/MCP-SURFACE.md) | Toolsets and tools, actions safety, raw API tiers and policy, prompts, resources |
+| [Interop spec](docs/INTEROP-SPEC.md) | For runner authors: trigger deliveries, signature verification, `client_credentials`, runner lifecycle |
 | [Regenerating the API spec](tools/spec/README.md) | Building the OpenAPI catalog for another Tactical RMM version |
 
 ## Quick setup
