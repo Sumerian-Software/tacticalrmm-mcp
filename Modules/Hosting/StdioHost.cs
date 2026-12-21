@@ -13,6 +13,7 @@ internal static class StdioHost {
         UnixFilePermissions.TrySetDirectoryUserOnly("logs");
 
         var builder = WebApplication.CreateBuilder(args);
+        builder.Configuration.AddUserSecretsAndEnvironment(args);
 
         builder.UseTacticalRmmMcpSerilog(logFormat, McpHostMode.DesktopStdio);
         builder.AddTacticalRmmMcpCore(appConfig, McpHostMode.DesktopStdio)

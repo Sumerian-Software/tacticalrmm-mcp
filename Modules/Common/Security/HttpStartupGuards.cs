@@ -1,4 +1,5 @@
 using TacticalRmmMcp.Modules.Authentication.Services;
+using TacticalRmmMcp.Modules.Common.Models;
 
 namespace TacticalRmmMcp.Modules.Common.Security;
 
@@ -16,7 +17,7 @@ internal static class HttpStartupGuards {
             return;
         }
 
-        if (IsTruthy(Environment.GetEnvironmentVariable(AllowAnyRedirectEnv))) {
+        if (IsTruthy(AppSettings.Get(AllowAnyRedirectEnv))) {
             return;
         }
 
@@ -31,7 +32,7 @@ internal static class HttpStartupGuards {
 
     /// <summary>Refuses http:// URLs that would carry passwords, TOTP codes or tokens off this machine in cleartext.</summary>
     internal static void EnsureUrlsUseTls(params (string Setting, string? Url)[] urls) {
-        if (IsTruthy(Environment.GetEnvironmentVariable(AllowHttpUrlsEnv))) {
+        if (IsTruthy(AppSettings.Get(AllowHttpUrlsEnv))) {
             return;
         }
         foreach (var (setting, url) in urls) {
@@ -44,7 +45,7 @@ internal static class HttpStartupGuards {
     }
 
     internal static bool StdioOAuthBindAllInterfaces() =>
-        IsTruthy(Environment.GetEnvironmentVariable("HTTP_BIND_ALL"));
+        IsTruthy(AppSettings.Get("HTTP_BIND_ALL"));
 
     internal static bool IsTruthy(string? value) =>
         value is "1" or "true" or "yes" or "on";

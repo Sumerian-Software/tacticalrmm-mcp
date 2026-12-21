@@ -4,13 +4,9 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-if [[ -f "$root/.env" ]]; then
-  set -a
-  # shellcheck disable=SC1091
-  source "$root/.env"
-  set +a
-fi
-: "${TRMM_URL:?set TRMM_URL in .env}"
+# shellcheck source=scripts/user-secrets.sh
+source "$root/scripts/user-secrets.sh"
+: "${TRMM_URL:?set TRMM_URL with dotnet user-secrets set TRMM_URL https://api.example.com}"
 port="${HTTP_PORT:-3000}"
 
 docker build -q -t tacticalrmm-mcp:local-dev "$root" >&2
@@ -30,6 +26,7 @@ exec docker run -i --rm --init \
   ${publish[@]+"${publish[@]}"} \
   -v tacticalrmm-mcp-local-data:/app/data \
   -w /app/data \
+  ${secrets_env[@]+"${secrets_env[@]}"} \
   -e TRMM_URL -e TRMM_AUTH_METHODS -e TRMM_API_KEY \
   -e HTTP_PORT="$port" \
   -e AUTH_BASE_URL="http://localhost:${port}" \

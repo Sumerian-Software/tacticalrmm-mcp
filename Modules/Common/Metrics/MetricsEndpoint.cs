@@ -5,6 +5,7 @@ using TacticalRmmMcp.Modules.Authentication.Services;
 using TacticalRmmMcp.Modules.TacticalRmm.Caching;
 using TacticalRmmMcp.Modules.TacticalRmm.Events;
 using TacticalRmmMcp.Modules.Triggers;
+using TacticalRmmMcp.Modules.Common.Models;
 
 namespace TacticalRmmMcp.Modules.Common.Metrics;
 
@@ -14,10 +15,10 @@ namespace TacticalRmmMcp.Modules.Common.Metrics;
 /// </summary>
 internal static class MetricsEndpoint {
     public static void MapMetrics(this WebApplication app, DateTime startedAt) {
-        if (!string.Equals(Environment.GetEnvironmentVariable("MCP_METRICS_ENABLED"), "1", StringComparison.Ordinal)) {
+        if (!string.Equals(AppSettings.Get("MCP_METRICS_ENABLED"), "1", StringComparison.Ordinal)) {
             return;
         }
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("MCP_METRICS_TOKEN"))) {
+        if (string.IsNullOrWhiteSpace(AppSettings.Get("MCP_METRICS_TOKEN"))) {
             app.Logger.LogWarning("MCP_METRICS_ENABLED=1 without MCP_METRICS_TOKEN: /metrics is not mapped");
             return;
         }
@@ -55,7 +56,7 @@ internal static class MetricsEndpoint {
     }
 
     internal static bool IsAuthorized(HttpContext http) {
-        var required = Environment.GetEnvironmentVariable("MCP_METRICS_TOKEN");
+        var required = AppSettings.Get("MCP_METRICS_TOKEN");
         if (string.IsNullOrWhiteSpace(required)) {
             return false;
         }

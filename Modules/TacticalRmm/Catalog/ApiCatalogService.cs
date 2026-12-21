@@ -1,3 +1,5 @@
+using TacticalRmmMcp.Modules.Common.Models;
+
 namespace TacticalRmmMcp.Modules.TacticalRmm.Catalog;
 
 internal sealed record ApiCatalogOptions {
@@ -5,8 +7,8 @@ internal sealed record ApiCatalogOptions {
     public string? SpecFile { get; init; }
 
     internal static ApiCatalogOptions FromEnvironment() {
-        var mode = Environment.GetEnvironmentVariable("TRMM_API_CATALOG")?.Trim();
-        var specFile = Environment.GetEnvironmentVariable("TRMM_SPEC_FILE")?.Trim();
+        var mode = AppSettings.Get("TRMM_API_CATALOG")?.Trim();
+        var specFile = AppSettings.Get("TRMM_SPEC_FILE")?.Trim();
         return new ApiCatalogOptions {
             Enabled = mode is null || !(mode.Equals("off", StringComparison.OrdinalIgnoreCase) ||
                 mode.Equals("false", StringComparison.OrdinalIgnoreCase) || mode == "0"),

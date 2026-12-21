@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using TacticalRmmMcp.Modules.Common.Models;
 #pragma warning disable IDE0005
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
@@ -20,7 +21,7 @@ internal class AuthenticationModuleRegistrar : IModuleRegistrar {
 
         // DataProtection (encrypts tokens.json + clients.json at rest).
         // Keys persisted to ./data/dp-keys so they survive restarts.
-        var keyDir = Environment.GetEnvironmentVariable("TRMM_DPKEY_DIR") ?? "./data/dp-keys";
+        var keyDir = AppSettings.Get("TRMM_DPKEY_DIR") ?? "./data/dp-keys";
         Directory.CreateDirectory(keyDir);
         UnixFilePermissions.TrySetDirectoryUserOnly(keyDir);
         var protection = DataProtectionKeyRing.ProtectKeys(services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keyDir)));

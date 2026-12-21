@@ -5,13 +5,9 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-if [[ -f "$root/.env" ]]; then
-  set -a
-  # shellcheck disable=SC1091
-  source "$root/.env"
-  set +a
-fi
-: "${TRMM_CHANNEL_SERVER_URL:?set TRMM_CHANNEL_SERVER_URL to the MCP endpoint of your HTTP deployment}"
+# shellcheck source=scripts/user-secrets.sh
+source "$root/scripts/user-secrets.sh"
+: "${TRMM_CHANNEL_SERVER_URL:?set TRMM_CHANNEL_SERVER_URL to the MCP endpoint of your HTTP deployment, with dotnet user-secrets or in the shell}"
 port="${TRMM_CHANNEL_CALLBACK_PORT:-3335}"
 
 image="${TRMM_MCP_IMAGE:-}"
@@ -36,6 +32,7 @@ exec docker run -i --rm --init \
   --name "tacticalrmm-mcp-channel-$$" \
   ${publish[@]+"${publish[@]}"} \
   -v tacticalrmm-mcp-channel-data:/app/data \
+  ${secrets_env[@]+"${secrets_env[@]}"} \
   -e TRMM_CHANNEL_DATA_DIR=/app/data/channel \
   -e TRMM_CHANNEL_CALLBACK_PORT="$port" \
   -e HTTP_BIND_ALL=1 \

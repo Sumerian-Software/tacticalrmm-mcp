@@ -50,7 +50,7 @@ Release history is in [GitHub Releases](https://github.com/Sumerian-Software/tac
 | Docker (HTTP) | `docker compose up -d` | SSO and/or local |
 | Kubernetes | `helm upgrade --install tacticalrmm-mcp helm/tacticalrmm-mcp` | SSO and/or local |
 
-1. Copy `.env.example` to `.env` and set `TRMM_URL` (the Tactical RMM **API** URL).
+1. Set `TRMM_URL` (the Tactical RMM **API** URL): `dotnet user-secrets set TRMM_URL https://api.example.com` when running from source, or an environment variable for Docker and Kubernetes. See [docs/SETUP.md#configuration](docs/SETUP.md#configuration).
 2. For SSO, choose a deployment option from [docs/SETUP.md#sso](docs/SETUP.md#sso). For example, run the server at `https://mcp.example.com` and add `mcp.example.com` to Tactical RMM's `ALLOWED_HOSTS`.
 3. Add `https://mcp.example.com/mcp` to your MCP client as a remote server, then sign in when the client asks.
 

@@ -16,7 +16,6 @@ Please read our [Code of Conduct](CODE_OF_CONDUCT.md) before participating.
 ```bash
 git clone https://github.com/Sumerian-Software/tacticalrmm-mcp.git
 cd tacticalrmm-mcp
-cp .env.example .env   # fill in TRMM_URL
 dotnet restore TacticalRmmMcp.csproj --locked-mode
 dotnet restore tests/TacticalRmmMcp.Tests/TacticalRmmMcp.Tests.csproj
 dotnet build TacticalRmmMcp.csproj -c Release --no-restore
@@ -39,6 +38,12 @@ To build the container image: `docker build -t tacticalrmm-mcp:local-dev .`
 
 ### Running it
 
+Set `TRMM_URL` and any other settings with `dotnet user-secrets` (see [docs/SETUP.md#configuration](docs/SETUP.md#configuration)):
+
+```bash
+dotnet user-secrets set TRMM_URL https://api.example.com
+```
+
 - Stdio mode (desktop MCP client): `dotnet run`
 - HTTP mode (production-like): `dotnet run -- --http`. It refuses to start with open client registration unless `MCP_DCR_INITIAL_ACCESS_TOKEN` or `MCP_DCR_ALLOWED_REDIRECT_URIS` is set
 - Claude Code channel: `dotnet run -- --channel` with `TRMM_CHANNEL_SERVER_URL` set, or `scripts/local-channel.sh`
@@ -47,7 +52,7 @@ To build the container image: `docker build -t tacticalrmm-mcp:local-dev .`
 
 `scripts/local-mcp.sh` builds the working tree in Docker (no local .NET SDK needed) and runs it as a stdio MCP server, with the OAuth listener on `127.0.0.1:${HTTP_PORT:-3000}` and tokens in the `tacticalrmm-mcp-local-data` volume.
 
-1. Put `TRMM_URL` and, if 3000 is taken, `HTTP_PORT` in `.env`. Optionally set `TRMM_API_KEY` to skip the sign-in page.
+1. Set `TRMM_URL` and, if 3000 is taken, `HTTP_PORT` with `dotnet user-secrets`. Optionally set `TRMM_API_KEY` to skip the sign-in page. The script passes your user secrets to the container (it needs `jq`); variables set in the shell win.
 2. Register it with your MCP client. For Claude Code, a project `.mcp.json` (gitignored):
    ```json
    { "mcpServers": { "tacticalrmm-local": { "type": "stdio", "command": "scripts/local-mcp.sh" } } }
@@ -55,7 +60,7 @@ To build the container image: `docker build -t tacticalrmm-mcp:local-dev .`
 3. Connect, call `trmm_auth_status` and open the `login_url` it returns to sign in with your Tactical RMM username, password and TOTP. The session survives restarts. SSO needs an HTTP deployment under the Tactical RMM domain (docs/SETUP.md#sso).
 4. After a code change, reconnect the server: it rebuilds first. A cold rebuild can outlast the client's startup timeout (`MCP_TIMEOUT` in Claude Code), so build once with `docker build -t tacticalrmm-mcp:local-dev .` before reconnecting.
 
-Set `TRMM_LOG_UPSTREAM_ERRORS=1` in `.env` to see Tactical RMM's reason for rejected requests in the server's stderr log.
+Set `TRMM_LOG_UPSTREAM_ERRORS=1` (user secret or shell) to see Tactical RMM's reason for rejected requests in the server's stderr log.
 
 ## Project layout
 
@@ -98,7 +103,7 @@ Tests that change environment variables or other process-wide state belong to th
 5. **Zero warnings.** The build runs with `AnalysisMode=All` and `TreatWarningsAsErrors`. Fix warnings rather than suppressing them; if a rule truly doesn't fit, scope the suppression as narrowly as possible and give the reason.
 6. **Keep CodeQL clean.** CodeQL runs the `security-and-quality` queries on every PR. Patterns it flags here: `foreach` loops that only filter or map (use LINQ), catch-all `catch (Exception)` outside true boundaries (catch specific exceptions, or filter with `when`), empty catch blocks, overly complex boolean expressions, float equality, `Path.Combine` (use `Path.Join`), and undisposed locals.
 7. **Add tests** for security-sensitive or non-trivial logic (`SqlGuard`, auth, the write policy, SQL builders, handlers, anything a tool returns).
-8. **Update the docs.** README.md for new tools, env vars or deployment changes (the tool tables list each tool's annotations, and every env var the code reads belongs in the configuration reference); `.env.example` for new env vars; and a line under `## [Unreleased]` in `CHANGELOG.md` for anything a user or operator would notice.
+8. **Update the docs.** README.md for new tools, env vars or deployment changes (the tool tables list each tool's annotations, and every setting the code reads belongs in the configuration reference in docs/SETUP.md); and a line under `## [Unreleased]` in `CHANGELOG.md` for anything a user or operator would notice.
 9. **Keep tenant details out.** The repository is public: no company names, tenant URLs, client, site, ticket or agent ids from a real instance in code, tests, docs, commit messages or PR text. Use placeholders such as `https://api.example.com` and `https://mcp.example.com`.
 10. **Run the build and tests** (above) before opening a PR.
 
@@ -106,7 +111,7 @@ Tests that change environment variables or other process-wide state belong to th
 
 - Describe the problem and your approach; fill in the PR template's test plan.
 - Note any Tactical RMM API quirks you discovered.
-- Do not commit secrets (`.env`, tokens, client secrets).
+- Do not commit secrets (tokens, client secrets). Keep local settings in `dotnet user-secrets`.
 - Pull requests are merged by rebase, without merge commits, so each commit lands on `master` as written: keep commits self-contained with clear messages.
 
 CI runs the build, tests (with Redis), a check that `Internal/Generated/` is current, a vulnerable NuGet package scan, a container smoke test and image scan, and CodeQL.

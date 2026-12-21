@@ -114,7 +114,7 @@ internal sealed partial record TriggerOptions {
     internal bool HasEnabledEvents => Enabled && Triggers.Any(t => t.Enabled && t.Kind == TriggerKind.Event);
 
     internal static bool IsConfigured =>
-        McpRuntime.HostMode == McpHostMode.Http && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(FileEnv));
+        McpRuntime.HostMode == McpHostMode.Http && !string.IsNullOrWhiteSpace(AppSettings.Get(FileEnv));
 
     internal static TriggerOptions FromConfiguration(IConfiguration configuration, McpHostMode? hostMode = null) {
         ArgumentNullException.ThrowIfNull(configuration);

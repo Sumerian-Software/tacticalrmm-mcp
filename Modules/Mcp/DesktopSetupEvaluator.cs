@@ -40,8 +40,8 @@ internal static class DesktopSetupEvaluator {
             : $"Ask the user to open {loginUrl} in a browser, sign in to Tactical RMM, then retry.";
 
         var desktopHint =
-            "Desktop stdio: put TRMM_* vars in .env (not the MCP host config env block when using WSL). "
-            + "Restart the MCP host after changing .env or the MCP binary.";
+            "Desktop stdio: set TRMM_* settings with dotnet user-secrets (not the MCP host config env block when using WSL). "
+            + "Restart the MCP host after changing them or the MCP binary.";
 
         return new SetupStatus(
             Mode: "desktop_stdio",

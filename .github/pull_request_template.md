@@ -13,7 +13,7 @@
 
 ## Checklist
 
-- [ ] No secrets, tokens, or `.env` values committed
+- [ ] No secrets or tokens committed
 - [ ] README / CHANGELOG updated if user-facing behavior changed
-- [ ] New env vars documented in `.env.example` and README
+- [ ] New settings documented in the configuration reference (docs/SETUP.md)
 - [ ] Security-sensitive logic has tests where practical

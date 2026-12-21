@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.XmlEncryption;
 using TacticalRmmMcp.Modules.Common.Security;
+using TacticalRmmMcp.Modules.Common.Models;
 
 namespace TacticalRmmMcp.Modules.Authentication.Services;
 
@@ -24,7 +25,7 @@ internal static class DataProtectionKeyRing {
     internal enum Protection { Certificate, Secret, Dpapi, None }
 
     internal static X509Certificate2? LoadCertificate() {
-        var path = Environment.GetEnvironmentVariable(CertFileEnv);
+        var path = AppSettings.Get(CertFileEnv);
         if (string.IsNullOrWhiteSpace(path)) {
             return null;
         }
@@ -67,10 +68,10 @@ internal static class DataProtectionKeyRing {
 
     /// <summary>Throws in HTTP mode when nothing would encrypt the key ring and the operator hasn't opted out.</summary>
     internal static void EnsureProtectedForServer() {
-        var configured = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(CertFileEnv))
+        var configured = !string.IsNullOrWhiteSpace(AppSettings.Get(CertFileEnv))
             || SecretEnv.IsSet(SecretEnvName)
             || OperatingSystem.IsWindows();
-        if (!configured && !HttpStartupGuards.IsTruthy(Environment.GetEnvironmentVariable(UnencryptedEnv))) {
+        if (!configured && !HttpStartupGuards.IsTruthy(AppSettings.Get(UnencryptedEnv))) {
             throw new InvalidOperationException(
                 $"Refusing to start in HTTP mode with the DataProtection key ring unencrypted: anyone who can read the data volume " +
                 $"could decrypt every stored Tactical RMM session. Set {SecretEnvName} (or {SecretEnvName}_FILE, at least " +

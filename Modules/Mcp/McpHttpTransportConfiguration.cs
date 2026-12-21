@@ -1,4 +1,5 @@
 using ModelContextProtocol.AspNetCore;
+using TacticalRmmMcp.Modules.Common.Models;
 
 namespace TacticalRmmMcp.Modules.Mcp;
 
@@ -33,7 +34,7 @@ internal static class McpHttpTransportConfiguration {
     /// stick to one pod.
     /// </summary>
     internal static bool ResolveStateless() {
-        var raw = Environment.GetEnvironmentVariable(StatelessEnv);
+        var raw = AppSettings.Get(StatelessEnv);
         if (string.IsNullOrWhiteSpace(raw)) {
             return IsRedisBackend();
         }
@@ -48,12 +49,12 @@ internal static class McpHttpTransportConfiguration {
 
     internal static bool IsRedisBackend() =>
         string.Equals(
-            Environment.GetEnvironmentVariable(TokenBackendEnv),
+            AppSettings.Get(TokenBackendEnv),
             "redis",
             StringComparison.OrdinalIgnoreCase);
 
     private static TimeSpan? ResolveIdleTimeout() {
-        var raw = Environment.GetEnvironmentVariable("MCP_HTTP_IDLE_TIMEOUT_MINUTES");
+        var raw = AppSettings.Get("MCP_HTTP_IDLE_TIMEOUT_MINUTES");
         return int.TryParse(raw, out var minutes) && minutes > 0 ? TimeSpan.FromMinutes(minutes) : null;
     }
 }

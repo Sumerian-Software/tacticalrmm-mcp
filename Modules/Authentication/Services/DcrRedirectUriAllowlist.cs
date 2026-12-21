@@ -1,3 +1,5 @@
+using TacticalRmmMcp.Modules.Common.Models;
+
 namespace TacticalRmmMcp.Modules.Authentication.Services;
 
 /// <summary>
@@ -28,7 +30,7 @@ internal static class DcrRedirectUriAllowlist {
     }
 
     internal static Policy Resolve() {
-        var raw = Environment.GetEnvironmentVariable(EnvName);
+        var raw = AppSettings.Get(EnvName);
         if (string.IsNullOrWhiteSpace(raw)) {
             return new Policy(false, [], 0);
         }
