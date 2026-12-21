@@ -57,6 +57,10 @@ Writes that need confirmation return a dry run with a `confirmation_token` first
 | `agent_health_check` | One agent: status, failing checks, patches, history, alerts |
 | `client_health_check` | One client's fleet: availability, failing checks, patch and reboot backlog |
 | `troubleshoot_agent` | Gather evidence read-only, then propose remediation for approval |
+| `incident_handoff` | Handoff for the next technician on an agent or alert: timeline, evidence, what was done, next step |
+| `psa_ticket_note` | RMM findings and work written as a PSA ticket note, customer-safe or internal |
+| `patch_compliance_review` | A client's or site's pending updates, pending reboots and agents that can't patch |
+| `document_fix` | A fix turned into a runbook entry and a parameterised script draft |
 
 ## Resources
 

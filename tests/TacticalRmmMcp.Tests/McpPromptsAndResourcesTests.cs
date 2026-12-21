@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using ModelContextProtocol.Protocol;
 using TacticalRmmMcp.Modules.Mcp;
 using Xunit;
 
@@ -16,6 +17,13 @@ public sealed class McpPromptsAndResourcesTests {
     [InlineData(null, TacticalRmmMcpPrompts.TriageInboxName, false)]
     [InlineData("core,agents", TacticalRmmMcpPrompts.TriageAlertsName, false)]
     [InlineData("core,agents", TacticalRmmMcpPrompts.TroubleshootAgentName, true)]
+    [InlineData(null, TacticalRmmMcpPrompts.IncidentHandoffName, true)]
+    [InlineData("core,agents", TacticalRmmMcpPrompts.IncidentHandoffName, false)]
+    [InlineData("core,agents", TacticalRmmMcpPrompts.PsaTicketNoteName, true)]
+    [InlineData(null, TacticalRmmMcpPrompts.PatchComplianceReviewName, true)]
+    [InlineData("core,agents", TacticalRmmMcpPrompts.PatchComplianceReviewName, false)]
+    [InlineData(null, TacticalRmmMcpPrompts.DocumentFixName, true)]
+    [InlineData("core,agents", TacticalRmmMcpPrompts.DocumentFixName, false)]
     [InlineData(null, "triage_ticket", false)]
     public void Prompts_follow_their_toolsets(string? toolsets, string prompt, bool allowed) =>
         Assert.Equal(allowed, TacticalRmmMcpPrompts.IsAllowed(prompt, Toolsets(toolsets)));
@@ -57,6 +65,53 @@ public sealed class McpPromptsAndResourcesTests {
         Assert.Equal("trmm://agents/a%2Fb", TacticalRmmMcpResources.AgentUri("a/b"));
         Assert.Equal("trmm://alerts/7", TacticalRmmMcpResources.AlertUri(7));
     }
+
+    [Fact]
+    public void Handoff_and_fix_write_notes_only_when_writes_are_allowed() {
+        Assert.Contains("trmm_add_agent_note", TacticalRmmMcpPrompts.BuildIncidentHandoffPrompt("a1", 5, true, readOnly: false), StringComparison.Ordinal);
+        Assert.DoesNotContain("trmm_add_agent_note", TacticalRmmMcpPrompts.BuildIncidentHandoffPrompt("a1", 5, true, readOnly: true), StringComparison.Ordinal);
+        Assert.Contains("trmm_add_agent_note", TacticalRmmMcpPrompts.BuildDocumentFixPrompt("a1", "spooler", readOnly: false), StringComparison.Ordinal);
+        Assert.DoesNotContain("trmm_add_agent_note", TacticalRmmMcpPrompts.BuildDocumentFixPrompt("a1", "spooler", readOnly: true), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Handoff_reads_the_alert_and_audit_log_only_when_available() {
+        var full = TacticalRmmMcpPrompts.BuildIncidentHandoffPrompt("a1", 5, auditLogAvailable: true, readOnly: true);
+        var bare = TacticalRmmMcpPrompts.BuildIncidentHandoffPrompt("a1", null, auditLogAvailable: false, readOnly: true);
+
+        Assert.Contains("trmm_get_alert for alert 5", full, StringComparison.Ordinal);
+        Assert.Contains("trmm_list_audit_logs", full, StringComparison.Ordinal);
+        Assert.DoesNotContain("trmm_get_alert", bare, StringComparison.Ordinal);
+        Assert.DoesNotContain("trmm_list_audit_logs", bare, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("customer", false)]
+    [InlineData("Internal", true)]
+    public void Ticket_notes_keep_internal_detail_out_of_customer_notes(string? audience, bool internalNote) {
+        var note = TacticalRmmMcpPrompts.BuildPsaTicketNotePrompt("a1", audience, null);
+
+        Assert.Contains("Never include passwords", note, StringComparison.Ordinal);
+        Assert.Equal(internalNote, note.Contains("Technical detail is fine", StringComparison.Ordinal));
+        Assert.Equal(!internalNote, note.Contains("Leave out internal tool names", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Patch_review_offers_update_actions_only_when_they_are_enabled() {
+        var with = TacticalRmmMcpPrompts.BuildPatchComplianceReviewPrompt(3, null, actionsAvailable: true);
+        var without = TacticalRmmMcpPrompts.BuildPatchComplianceReviewPrompt(3, 7, actionsAvailable: false);
+
+        Assert.Contains("trmm_install_updates", with, StringComparison.Ordinal);
+        Assert.Contains("client_id=3", with, StringComparison.Ordinal);
+        Assert.DoesNotContain("trmm_install_updates", without, StringComparison.Ordinal);
+        Assert.Contains("site_id=7", without, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Ticket_note_audience_completes() =>
+        Assert.Equal(TacticalRmmMcpPrompts.Audiences,
+            McpCompletions.Candidates(new PromptReference { Name = TacticalRmmMcpPrompts.PsaTicketNoteName }, "audience", Toolsets()));
 
     [Fact]
     public void Completion_matches_by_substring() {
