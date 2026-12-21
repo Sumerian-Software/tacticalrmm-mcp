@@ -2,14 +2,14 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master, dev]
   pull_request:
 
 # Least privilege: CI only reads the repo. Jobs that need more must ask explicitly.
 permissions:
   contents: read
 
-# Supersede in-flight PR runs on new pushes; never cancel main runs.
+# Supersede in-flight PR runs on new pushes; never cancel master or dev runs.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

@@ -96,7 +96,7 @@ Tests that change environment variables or other process-wide state belong to th
 
 ## Making changes
 
-1. **Fork** the repository and create a branch from `master`.
+1. **Fork** the repository and create a branch from `dev`. Pull requests target `dev`; `master` holds released code.
 2. **Keep scope focused**: one logical change per pull request.
 3. **Match existing style**: nullable enabled, file-scoped namespaces where used.
 4. **Keep comments minimal.** Write one only when the code can't say it: a non-obvious reason, a constraint or workaround that would otherwise be "fixed" back into a bug, or a link to the external documentation a value comes from. Don't restate the code or describe the change; that belongs in the commit message. Keep XML doc comments short where the surrounding code has them.
@@ -112,7 +112,7 @@ Tests that change environment variables or other process-wide state belong to th
 - Describe the problem and your approach; fill in the PR template's test plan.
 - Note any Tactical RMM API quirks you discovered.
 - Do not commit secrets (tokens, client secrets). Keep local settings in `dotnet user-secrets`.
-- Pull requests are merged by rebase, without merge commits, so each commit lands on `master` as written: keep commits self-contained with clear messages.
+- Pull requests are merged by rebase, without merge commits, so each commit lands on `dev` as written: keep commits self-contained with clear messages.
 
 CI runs the build, tests (with Redis), a check that `Internal/Generated/` is current, a vulnerable NuGet package scan, a container smoke test and image scan, and CodeQL.
 
@@ -126,6 +126,6 @@ Open a [GitHub Discussion](https://github.com/Sumerian-Software/tacticalrmm-mcp/
 
 ## Releases
 
-1. In a PR, move the `## [Unreleased]` entries in `CHANGELOG.md` under a new `## [x.y.z] - YYYY-MM-DD` heading, and set `version` and `appVersion` in `helm/tacticalrmm-mcp/Chart.yaml` to `x.y.z`. CI fails if these three disagree.
-2. After merge, tag master: `git tag -a vx.y.z -m "..." && git push origin vx.y.z`.
+1. On `dev`, move the `## [Unreleased]` entries in `CHANGELOG.md` under a new `## [x.y.z] - YYYY-MM-DD` heading, and set `version` and `appVersion` in `helm/tacticalrmm-mcp/Chart.yaml` to `x.y.z`. CI fails if these three disagree.
+2. Open a pull request from `dev` into `master`. After it merges, tag `master`: `git tag -a vx.y.z -m "..." && git push origin vx.y.z`.
 3. Approve the `release` environment deployment. The workflow checks the tag against the CHANGELOG and chart, publishes the signed image, and creates the GitHub release from the CHANGELOG section.
