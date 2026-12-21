@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/Sumerian-Software/tacticalrmm-mcp/releases) and GitHub Container Registry semver tags (`ghcr.io/sumerian-software/tacticalrmm-mcp:<version>`). Releases up to 0.1.0-alpha.6 are also on Docker Hub as `redanthrax/tacticalrmm-mcp:<version>`.
 
-## [Unreleased]
+## [0.1.0-alpha.8] - 2026-12-21
 
 ### Added
 - Proposals (opt-in `proposals` toolset): `trmm_proposal_create`, `trmm_proposal_list`, `trmm_proposal_approve` and `trmm_proposal_reject`, the `review_proposals` prompt and the `trmm://proposals` resource. A model or headless runner proposes a typed write; a person approves it in their client's confirmation prompt, and it runs once, as them, with the write policy checked again. `client_credentials` sessions can't approve. `TRMM_PROPOSAL_TTL_HOURS` and `TRMM_PROPOSAL_MAX_PENDING` configure expiry and the pending limit.
