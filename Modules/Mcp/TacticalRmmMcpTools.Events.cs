@@ -139,7 +139,7 @@ internal partial class TacticalRmmMcpTools {
         }, EventJsonOptions);
     }
 
-    private static async Task<string> EventCallerAsync(IHttpContextAccessor? httpContextAccessor, ITokenStore tokenStore, CancellationToken cancellationToken) {
+    internal static async Task<string> EventCallerAsync(IHttpContextAccessor? httpContextAccessor, ITokenStore tokenStore, CancellationToken cancellationToken) {
         if (httpContextAccessor?.HttpContext?.Items[McpAuthenticationService.McpSessionIdContextKey] is string sessionId
             && await tokenStore.GetSessionAsync(sessionId, cancellationToken).ConfigureAwait(false) is { Principal: { Length: > 0 } principal }) {
             return "user:" + principal;

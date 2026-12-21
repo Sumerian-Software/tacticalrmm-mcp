@@ -18,6 +18,7 @@ All tools are prefixed `trmm_`. They run as the signed-in Tactical RMM user, so 
 | `actions` | opt-in | `run_command`, `run_script`, `reboot_agent`, `run_checks`, `run_task`, `service_action`, `scan_updates`, `install_updates`, `recover_agent` |
 | `events` | when `TRMM_WEBHOOK_SECRET` is set | `events_list`, `events_claim`, `events_complete` |
 | `triggers` | when `TRMM_TRIGGERS_FILE` is set | `triggers_list`, `trigger_fire` |
+| `proposals` | opt-in | `proposal_create`, `proposal_list`, `proposal_approve`, `proposal_reject` |
 
 ### Actions
 
@@ -27,6 +28,17 @@ Tools in `actions` change real endpoints. Each one:
 - Otherwise returns a preview naming the agent (with its hostname) and exactly what would run, with a `confirmation_token`. It runs only when the same call is repeated with `confirm=true` and that token, which works once, for that exact action and session, within 5 minutes. `confirm=true` on a first call only previews.
 - The token proves a preview was returned, not that a person saw it: without elicitation, `confirm` is still the model's word. Set `TRMM_REQUIRE_HUMAN_CONFIRMATION=true` to refuse actions unless the user confirms through elicitation, or put an approval step in front of the server.
 - Is refused when `TRMM_READ_ONLY=true` or when `TRMM_API_DENY` matches its endpoint, for example `TRMM_API_DENY=POST /agents/*/cmd`.
+
+### Proposals
+
+The opt-in `proposals` toolset lets anyone, a model or a headless runner included, propose a typed write for a person to approve later: an action tool (`run_command`, `run_script`, `reboot_agent`, `run_checks`, `run_task`, `service_action`, `scan_updates`, `install_updates`, `recover_agent`) or `set_maintenance_mode`, `update_alert` or `add_agent_note`.
+
+- **Propose:** `trmm_proposal_create` takes the tool, its arguments (without `confirm`) and a reason. The arguments are validated as the tool would, the agent must be one the proposer can see, and nothing runs. It returns a code like `TP-7K3QX2`, a summary naming the agent's hostname, and a `content_hash`.
+- **Approve:** `trmm_proposal_approve` with the id or code and the `content_hash`. The MCP client asks the person to confirm in its own prompt, showing what will run and the proposer's reason. Without that prompt nothing runs, and a `client_credentials` session can never approve. The proposal runs once, atomically even across replicas, as the approver: their Tactical RMM permissions apply and the audit log names them. The approver doesn't need the `actions` toolset, but `TRMM_READ_ONLY` and `TRMM_API_DENY` are checked again at approval. The result includes the write's `read_back` where it has one, and a note on the agent records the code, the proposer, the approver and the outcome.
+- **Reject or expire:** `trmm_proposal_reject` stops a proposal for good. Pending proposals expire after `TRMM_PROPOSAL_TTL_HOURS` (default 24). At most `TRMM_PROPOSAL_MAX_PENDING` (default 200) can be pending at once, and decided proposals are kept for 7 days.
+- **Who sees what:** proposals for agents a user can't see in Tactical RMM are hidden from them. A proposal's reason was written by its proposer and is flagged as untrusted.
+
+Proposals are kept in memory, or in Redis when the Redis token store is configured, so they're shared across replicas. The `review_proposals` prompt walks a person through the pending ones, and the `trmm://proposals` resource updates when they change.
 
 ### Read-back after writes
 
@@ -65,6 +77,7 @@ Writes that need confirmation return a dry run with a `confirmation_token` first
 | `psa_ticket_note` | RMM findings and work written as a PSA ticket note, customer-safe or internal |
 | `patch_compliance_review` | A client's or site's pending updates, pending reboots and agents that can't patch |
 | `document_fix` | A fix turned into a runbook entry and a parameterised script draft |
+| `review_proposals` | Pending proposals, one at a time: what each would run, the evidence, approve or reject |
 
 ## Resources
 
@@ -75,6 +88,7 @@ Writes that need confirmation return a dry run with a `confirmation_token` first
 | `trmm://alerts/{id}` | alerts |
 | `trmm://events/inbox` | events |
 | `trmm://triggers/routes` | triggers |
+| `trmm://proposals` | proposals |
 
 Resource subscriptions are notified when an alert webhook names the agent, and when the inbox changes.
 

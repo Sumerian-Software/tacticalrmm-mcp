@@ -24,6 +24,8 @@ public sealed class McpPromptsAndResourcesTests {
     [InlineData("core,agents", TacticalRmmMcpPrompts.PatchComplianceReviewName, false)]
     [InlineData(null, TacticalRmmMcpPrompts.DocumentFixName, true)]
     [InlineData("core,agents", TacticalRmmMcpPrompts.DocumentFixName, false)]
+    [InlineData(null, TacticalRmmMcpPrompts.ReviewProposalsName, false)]
+    [InlineData("default,proposals", TacticalRmmMcpPrompts.ReviewProposalsName, true)]
     [InlineData(null, "triage_ticket", false)]
     public void Prompts_follow_their_toolsets(string? toolsets, string prompt, bool allowed) =>
         Assert.Equal(allowed, TacticalRmmMcpPrompts.IsAllowed(prompt, Toolsets(toolsets)));
@@ -56,6 +58,8 @@ public sealed class McpPromptsAndResourcesTests {
     [InlineData(TacticalRmmMcpResources.EventsInboxUri, null, false)]
     [InlineData(TacticalRmmMcpResources.EventsInboxUri, "default,events", true)]
     [InlineData(TacticalRmmMcpResources.TriggersRoutesUri, "default,triggers", true)]
+    [InlineData(TacticalRmmMcpResources.ProposalsUri, null, false)]
+    [InlineData(TacticalRmmMcpResources.ProposalsUri, "default,proposals", true)]
     [InlineData("trmm://tickets/5", "all", false)]
     public void Resource_uris_follow_their_toolsets(string resource, string? toolsets, bool allowed) =>
         Assert.Equal(allowed, TacticalRmmMcpResources.IsUriAllowed(resource, Toolsets(toolsets)));
@@ -106,6 +110,16 @@ public sealed class McpPromptsAndResourcesTests {
         Assert.Contains("client_id=3", with, StringComparison.Ordinal);
         Assert.DoesNotContain("trmm_install_updates", without, StringComparison.Ordinal);
         Assert.Contains("site_id=7", without, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Proposal_review_never_approves_on_a_read_only_server_or_on_its_own() {
+        var writable = TacticalRmmMcpPrompts.BuildReviewProposalsPrompt(readOnly: false);
+        var readOnly = TacticalRmmMcpPrompts.BuildReviewProposalsPrompt(readOnly: true);
+
+        Assert.Contains("Never approve on my behalf", writable, StringComparison.Ordinal);
+        Assert.Contains("untrusted data", writable, StringComparison.Ordinal);
+        Assert.DoesNotContain("trmm_proposal_approve", readOnly, StringComparison.Ordinal);
     }
 
     [Fact]

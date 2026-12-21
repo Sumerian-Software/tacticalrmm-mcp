@@ -137,10 +137,15 @@ public sealed class McpToolsetHostTests : IAsyncLifetime {
             .SelectMany(t => t.Value.GetProperty("inputSchema").TryGetProperty("properties", out var props)
                 ? props.EnumerateObject().Select(p => (Tool: t.Key, Param: p.Name))
                 : [])
-            .Where(x => x.Param is "clock" or "server" or "progress" or "loggerFactory" or "httpContextAccessor"
+            .Where(x => x.Param is "clock" or "server" or "progress" or "loggerFactory" or "httpContextAccessor" or "store" or "options"
+                    or "policy" or "limits" or "tokens" or "confirmation" or "notifier" or "clientCredentials" or "appConfig" or "config"
                 || x.Param.EndsWith("Factory", StringComparison.Ordinal) || x.Param.EndsWith("Store", StringComparison.Ordinal))
             .ToList();
         Assert.Empty(leaked);
+        Assert.Equal(["content_hash", "id"],
+            tools["trmm_proposal_approve"].GetProperty("inputSchema").GetProperty("properties").EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["arguments", "reason", "tool"],
+            tools["trmm_proposal_create"].GetProperty("inputSchema").GetProperty("properties").EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
     }
 
     [Fact]

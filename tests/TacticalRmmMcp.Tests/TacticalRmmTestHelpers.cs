@@ -70,10 +70,10 @@ internal static class TacticalRmmTestHelpers {
         public TacticalRmmClientFactory CreateFactory(TacticalRmmReadCache? readCache, TimeProvider? time = null) =>
             new(Config.TacticalRmm, _authService, TokenStore, new SingleHttpClientFactory(_httpClient), _loggerFactory, readCache, time);
 
-        public async Task<HttpContext> SignInAsync(string knoxToken, long? expiresAt = null) {
+        public async Task<HttpContext> SignInAsync(string knoxToken, long? expiresAt = null, string principal = "tester", string? clientId = null) {
             var credential = TacticalRmmCredential.Knox(knoxToken);
             var expiry = expiresAt ?? DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds();
-            var issued = await TokenStore.CreateSessionAsync(credential, "", expiry, "tester", desktop: true);
+            var issued = await TokenStore.CreateSessionAsync(credential, "", expiry, principal, desktop: true, clientId: clientId);
             var context = new DefaultHttpContext();
             _authService.StoreSessionInContext(context, issued.SessionId, credential, null, expiry);
             ContextAccessor.HttpContext = context;

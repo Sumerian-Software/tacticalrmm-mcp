@@ -11,6 +11,16 @@ internal enum ElicitationOutcome {
     Declined
 }
 
+/// <summary>Asks the person using the MCP client to confirm something, in the client's own prompt.</summary>
+internal interface IUserConfirmation {
+    Task<ElicitationOutcome> ConfirmAsync(McpServer? server, string message, CancellationToken cancellationToken);
+}
+
+internal sealed class ElicitationUserConfirmation : IUserConfirmation {
+    public Task<ElicitationOutcome> ConfirmAsync(McpServer? server, string message, CancellationToken cancellationToken) =>
+        McpInteractions.TryConfirmAsync(server, message, cancellationToken);
+}
+
 /// <summary>
 /// Helpers for optional standard MCP client interactions: progress notifications (<c>notifications/progress</c>)
 /// and interactive form elicitation (<c>elicitation/create</c>) with transparent fallback.

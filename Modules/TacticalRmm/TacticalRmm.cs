@@ -1,5 +1,6 @@
 using TacticalRmmMcp.Modules.Authentication.Services;
 using TacticalRmmMcp.Modules.Common.Models;
+using TacticalRmmMcp.Modules.Proposals;
 using TacticalRmmMcp.Modules.TacticalRmm.Caching;
 using TacticalRmmMcp.Modules.TacticalRmm.Catalog;
 using TacticalRmmMcp.Modules.TacticalRmm.Events;
@@ -41,6 +42,7 @@ internal class TacticalRmmModuleRegistrar : IModuleRegistrar {
             sp.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(),
             sp.GetService<TimeProvider>()));
         AddEventInbox(services, configuration);
+        AddProposals(services, configuration);
         services.AddScoped(sp => new TacticalRmmClientFactory(
             sp.GetRequiredService<TacticalRmmSettings>(),
             sp.GetRequiredService<McpAuthenticationService>(),
@@ -81,6 +83,15 @@ internal class TacticalRmmModuleRegistrar : IModuleRegistrar {
             sp.GetService<StackExchange.Redis.IConnectionMultiplexer>() is { } redis
                 ? new RedisEventInbox(redis, options, sp.GetService<TimeProvider>() ?? TimeProvider.System)
                 : new MemoryEventInbox(options, sp.GetService<TimeProvider>() ?? TimeProvider.System));
+    }
+
+    private static void AddProposals(IServiceCollection services, IConfiguration configuration) {
+        var options = ProposalOptions.FromConfiguration(configuration);
+        services.AddSingleton(options);
+        services.AddSingleton<IProposalStore>(sp =>
+            sp.GetService<StackExchange.Redis.IConnectionMultiplexer>() is { } redis
+                ? new RedisProposalStore(redis, options, sp.GetService<TimeProvider>() ?? TimeProvider.System)
+                : new MemoryProposalStore(options, sp.GetService<TimeProvider>() ?? TimeProvider.System));
     }
 
     private static void AddApiCatalog(IServiceCollection services) {

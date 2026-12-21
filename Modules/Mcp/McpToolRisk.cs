@@ -35,9 +35,9 @@ internal static class McpToolRisk {
         Add(ApiRiskTier.ReadSensitive, McpToolTarget.TacticalRmm, "list_audit_logs");
         Add(ApiRiskTier.Write, McpToolTarget.TacticalRmm, "add_agent_note", "set_maintenance_mode", "update_alert", "sign_out");
         Add(ApiRiskTier.SideEffect, McpToolTarget.TacticalRmm, "run_checks", "run_task", "service_action", "scan_updates", "recover_agent");
-        Add(ApiRiskTier.Destructive, McpToolTarget.TacticalRmm, "run_command", "run_script", "reboot_agent", "install_updates", "api_invoke");
+        Add(ApiRiskTier.Destructive, McpToolTarget.TacticalRmm, "run_command", "run_script", "reboot_agent", "install_updates", "api_invoke", "proposal_approve");
         Add(ApiRiskTier.SideEffect, McpToolTarget.External, "trigger_fire");
-        Add(ApiRiskTier.Write, McpToolTarget.Server, "clear_cache", "events_claim", "events_complete");
+        Add(ApiRiskTier.Write, McpToolTarget.Server, "clear_cache", "events_claim", "events_complete", "proposal_create", "proposal_reject");
         return tools;
     }
 
