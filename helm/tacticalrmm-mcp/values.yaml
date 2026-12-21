@@ -5,7 +5,7 @@
 replicaCount: 1  # Increase when tokenStore.backend=redis
 
 image:
-  repository: redanthrax/tacticalrmm-mcp
+  repository: ghcr.io/sumerian-software/tacticalrmm-mcp
   pullPolicy: IfNotPresent
   # Tag when image.digest is empty (defaults to Chart.AppVersion).
   tag: ""

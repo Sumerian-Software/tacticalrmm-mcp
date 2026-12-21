@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are applied to the latest release on the `master` branch and published as a new Docker image tag (`redanthrax/tacticalrmm-mcp`).
+Security fixes are applied to the latest release on the `master` branch and published as a new container image tag (`ghcr.io/sumerian-software/tacticalrmm-mcp`).
 
 | Version | Supported |
 | ------- | --------- |
