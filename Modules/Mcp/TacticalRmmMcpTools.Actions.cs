@@ -45,7 +45,12 @@ internal partial class TacticalRmmMcpTools {
         McpServer? server = null,
         ApiConfirmationTokens? tokens = null,
         McpToolLimits? limits = null,
-        CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default) =>
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+            RunCommandPlan(agent_id, command, shell, timeout, custom_shell, run_as_user, limits), cancellationToken);
+
+    internal static WritePlan RunCommandPlan(
+        string agent_id, string command, string shell, int timeout, string? custom_shell, bool run_as_user, McpToolLimits? limits) {
         var id = AgentId(agent_id);
         var cmd = Blank(command) ?? throw new ToolInputException("command is required");
         var sh = Blank(shell)?.ToLowerInvariant();
@@ -56,10 +61,11 @@ internal partial class TacticalRmmMcpTools {
             throw new ToolInputException("custom_shell is required when shell=custom");
         }
         var seconds = AgentWait(timeout, limits);
-        var body = new { shell = sh, cmd, timeout = seconds, custom_shell = Blank(custom_shell), run_as_user };
-        return RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token, "POST", $"/agents/{id}/cmd/", id,
-            $"run `{cmd}` with {(sh == "custom" ? $"custom shell {custom_shell}" : sh)} as {(run_as_user ? "the logged-in user" : "SYSTEM/root")} on agent {id}",
-            body, cancellationToken, AgentRequestTimeout(seconds));
+        return new WritePlan("POST", $"/agents/{id}/cmd/", id,
+            $"run `{cmd}` with {(sh == "custom" ? $"custom shell {custom_shell}" : sh)} as {(run_as_user ? "the logged-in user" : "SYSTEM/root")} on agent {id}") {
+            Body = new { shell = sh, cmd, timeout = seconds, custom_shell = Blank(custom_shell), run_as_user },
+            RequestTimeout = AgentRequestTimeout(seconds)
+        };
     }
 
     [McpServerTool(ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
@@ -81,24 +87,30 @@ internal partial class TacticalRmmMcpTools {
         McpServer? server = null,
         ApiConfirmationTokens? tokens = null,
         McpToolLimits? limits = null,
-        CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default) =>
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+            RunScriptPlan(agent_id, script_id, args, env_vars, timeout, run_as_user, limits), cancellationToken);
+
+    internal static WritePlan RunScriptPlan(
+        string agent_id, int script_id, string[]? args, string[]? env_vars, int timeout, bool run_as_user, McpToolLimits? limits) {
         var id = AgentId(agent_id);
         var script = Positive(script_id, "script_id");
         var seconds = AgentWait(timeout, limits);
-        var body = new {
-            script,
-            output = "wait",
-            args = args ?? [],
-            env_vars = env_vars ?? [],
-            timeout = seconds,
-            run_as_user,
-            run_on_server = false
-        };
-        return RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token, "POST", $"/agents/{id}/runscript/", id,
+        return new WritePlan("POST", $"/agents/{id}/runscript/", id,
             $"run script {script.ToString(CultureInfo.InvariantCulture)} as {(run_as_user ? "the logged-in user" : "SYSTEM/root")} on agent {id}"
                 + (args is { Length: > 0 } ? $" with args {string.Join(' ', args)}" : "")
-                + (env_vars is { Length: > 0 } ? $" and environment variables {string.Join(", ", env_vars.Select(v => v.Split('=', 2)[0]))}" : ""),
-            body, cancellationToken, AgentRequestTimeout(seconds));
+                + (env_vars is { Length: > 0 } ? $" and environment variables {string.Join(", ", env_vars.Select(v => v.Split('=', 2)[0]))}" : "")) {
+            Body = new {
+                script,
+                output = "wait",
+                args = args ?? [],
+                env_vars = env_vars ?? [],
+                timeout = seconds,
+                run_as_user,
+                run_on_server = false
+            },
+            RequestTimeout = AgentRequestTimeout(seconds)
+        };
     }
 
     [McpServerTool(ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
@@ -114,17 +126,21 @@ internal partial class TacticalRmmMcpTools {
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         McpServer? server = null,
         ApiConfirmationTokens? tokens = null,
-        CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default) =>
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+            RebootPlan(agent_id, at), cancellationToken);
+
+    internal static WritePlan RebootPlan(string agent_id, string? at) {
         var id = AgentId(agent_id);
         if (Blank(at) is { } when) {
             if (!DateTime.TryParseExact(when, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) {
                 throw new ToolInputException("at must be YYYY-MM-DDTHH:MM in the agent's local time");
             }
-            return RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token, "PATCH", $"/agents/{id}/reboot/", id,
-                $"schedule a reboot of agent {id} at {when} (agent local time)", new { datetime = when }, cancellationToken);
+            return new WritePlan("PATCH", $"/agents/{id}/reboot/", id, $"schedule a reboot of agent {id} at {when} (agent local time)") {
+                Body = new { datetime = when }
+            };
         }
-        return RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token, "POST", $"/agents/{id}/reboot/", id,
-            $"reboot agent {id} now", null, cancellationToken);
+        return new WritePlan("POST", $"/agents/{id}/reboot/", id, $"reboot agent {id} now");
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
@@ -139,10 +155,13 @@ internal partial class TacticalRmmMcpTools {
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         McpServer? server = null,
         ApiConfirmationTokens? tokens = null,
-        CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default) =>
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+            RunChecksPlan(agent_id), cancellationToken);
+
+    internal static WritePlan RunChecksPlan(string agent_id) {
         var id = AgentId(agent_id);
-        return RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token, "POST", $"/checks/{id}/run/", id,
-            $"run all checks on agent {id}", null, cancellationToken);
+        return new WritePlan("POST", $"/checks/{id}/run/", id, $"run all checks on agent {id}");
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
@@ -158,13 +177,17 @@ internal partial class TacticalRmmMcpTools {
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         McpServer? server = null,
         ApiConfirmationTokens? tokens = null,
-        CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default) =>
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+            RunTaskPlan(task_id, agent_id), cancellationToken);
+
+    internal static WritePlan RunTaskPlan(int task_id, string? agent_id) {
         var task = Positive(task_id, "task_id");
         var agent = Blank(agent_id) is { } raw ? AgentId(raw) : null;
-        return RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token, "POST",
-            $"/tasks/{task.ToString(CultureInfo.InvariantCulture)}/run/", agent,
-            $"run task {task.ToString(CultureInfo.InvariantCulture)}" + (agent is null ? "" : $" on agent {agent}"),
-            agent is null ? null : new { agent_id = agent }, cancellationToken);
+        return new WritePlan("POST", $"/tasks/{task.ToString(CultureInfo.InvariantCulture)}/run/", agent,
+            $"run task {task.ToString(CultureInfo.InvariantCulture)}" + (agent is null ? "" : $" on agent {agent}")) {
+            Body = agent is null ? null : new { agent_id = agent }
+        };
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
@@ -182,7 +205,11 @@ internal partial class TacticalRmmMcpTools {
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         McpServer? server = null,
         ApiConfirmationTokens? tokens = null,
-        CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default) =>
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+            ServiceActionPlan(agent_id, service, action), cancellationToken);
+
+    internal static WritePlan ServiceActionPlan(string agent_id, string service, string action) {
         var id = AgentId(agent_id);
         var name = Blank(service) ?? throw new ToolInputException("service is required");
         if (name.Trim('.').Length == 0 || name.Any(c => c is '/' or '\\' or '?' or '#' or '%' || char.IsControl(c))) {
@@ -192,9 +219,10 @@ internal partial class TacticalRmmMcpTools {
         if (verb is not ("start" or "stop" or "restart")) {
             throw new ToolInputException("action must be start, stop or restart");
         }
-        return RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token, "POST",
-            $"/services/{id}/{Uri.EscapeDataString(name)}/", id, $"{verb} service {name} on agent {id}", new { sv_action = verb }, cancellationToken,
-            readBack: (client, ct) => WriteReadBack.ServiceAsync(client, id, name, verb, ct));
+        return new WritePlan("POST", $"/services/{id}/{Uri.EscapeDataString(name)}/", id, $"{verb} service {name} on agent {id}") {
+            Body = new { sv_action = verb },
+            ReadBack = (client, ct) => WriteReadBack.ServiceAsync(client, id, name, verb, ct)
+        };
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = true)]
@@ -209,10 +237,13 @@ internal partial class TacticalRmmMcpTools {
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         McpServer? server = null,
         ApiConfirmationTokens? tokens = null,
-        CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default) =>
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+            ScanUpdatesPlan(agent_id), cancellationToken);
+
+    internal static WritePlan ScanUpdatesPlan(string agent_id) {
         var id = AgentId(agent_id);
-        return RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token, "POST", $"/winupdate/{id}/scan/", id,
-            $"scan agent {id} for Windows updates", null, cancellationToken);
+        return new WritePlan("POST", $"/winupdate/{id}/scan/", id, $"scan agent {id} for Windows updates");
     }
 
     [McpServerTool(ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
@@ -227,10 +258,13 @@ internal partial class TacticalRmmMcpTools {
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         McpServer? server = null,
         ApiConfirmationTokens? tokens = null,
-        CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default) =>
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+            InstallUpdatesPlan(agent_id), cancellationToken);
+
+    internal static WritePlan InstallUpdatesPlan(string agent_id) {
         var id = AgentId(agent_id);
-        return RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token, "POST", $"/winupdate/{id}/install/", id,
-            $"install approved Windows updates on agent {id}", null, cancellationToken);
+        return new WritePlan("POST", $"/winupdate/{id}/install/", id, $"install approved Windows updates on agent {id}");
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
@@ -246,14 +280,17 @@ internal partial class TacticalRmmMcpTools {
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         McpServer? server = null,
         ApiConfirmationTokens? tokens = null,
-        CancellationToken cancellationToken = default) {
+        CancellationToken cancellationToken = default) =>
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+            RecoverPlan(agent_id, mode), cancellationToken);
+
+    internal static WritePlan RecoverPlan(string agent_id, string mode) {
         var id = AgentId(agent_id);
         var m = Blank(mode)?.ToLowerInvariant();
         if (m is not ("mesh" or "tacagent")) {
             throw new ToolInputException("mode must be mesh or tacagent");
         }
-        return RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token, "POST", $"/agents/{id}/recover/", id,
-            $"recover the {m} service on agent {id}", new { mode = m }, cancellationToken);
+        return new WritePlan("POST", $"/agents/{id}/recover/", id, $"recover the {m} service on agent {id}") { Body = new { mode = m } };
     }
 
     private static Task<string> RunActionAsync(
@@ -265,33 +302,18 @@ internal partial class TacticalRmmMcpTools {
         ApiConfirmationTokens? tokens,
         bool confirm,
         string? confirmationToken,
-        string method,
-        string path,
-        string? agentId,
-        string summary,
-        object? body,
-        CancellationToken cancellationToken,
-        TimeSpan? requestTimeout = null,
-        Func<TacticalRmmClient, CancellationToken, Task<System.Text.Json.Nodes.JsonObject>>? readBack = null) {
-        if (policy.OperatorDenial(method, path.TrimEnd('/')) is { } denial) {
+        WritePlan plan,
+        CancellationToken cancellationToken) {
+        if (policy.OperatorDenial(plan.Method, plan.Path.TrimEnd('/')) is { } denial) {
             throw new ToolInputException($"not allowed: {denial}");
         }
         return WithClient(clientFactory, httpContextAccessor, appConfig, async client => {
-            if (requestTimeout is { } wait) {
-                client.RequestTimeout = wait;
-            }
-            string? hostname = null;
-            if (agentId is not null) {
-                var agent = await client.GetCachedAsync<JsonElement>(TacticalRmmCacheTier.Entity, $"/agents/{agentId}/", null,
-                    [TacticalRmmCacheTags.Agent(agentId)], cancellationToken).ConfigureAwait(false);
-                hostname = Str(agent, "hostname");
-            }
-            var target = hostname is null ? summary : $"{summary} ({hostname})";
+            var target = await DescribeTargetAsync(client, plan, cancellationToken).ConfigureAwait(false);
 
             // Ask the user whenever the client can, so confirm=true from the model never approves an action on its own.
             var outcome = await McpInteractions.TryConfirmAsync(server, $"Tactical RMM: {target}?", cancellationToken).ConfigureAwait(false);
             var tokenRun = outcome == ElicitationOutcome.Unsupported && !policy.Options.RequireHumanConfirmation && tokens is not null;
-            var binding = ApiConfirmationBinding.For(method, path, JsonSerializer.SerializeToNode(body), client.SessionId);
+            var binding = ApiConfirmationBinding.For(plan.Method, plan.Path, JsonSerializer.SerializeToNode(plan.Body), client.SessionId);
             var redeemed = tokenRun && confirm && confirmationToken is { Length: > 0 }
                 ? await tokens!.RedeemAsync(confirmationToken, binding, cancellationToken).ConfigureAwait(false)
                 : (ApiConfirmationResult?)null;
@@ -301,8 +323,8 @@ internal partial class TacticalRmmMcpTools {
                 return ToJson(new {
                     dry_run = true,
                     action = target,
-                    request = $"{method} {path}",
-                    body,
+                    request = $"{plan.Method} {plan.Path}",
+                    body = plan.Body,
                     confirmation_token = tokenRun ? issued.Token : null,
                     expires_at = tokenRun ? issued.ExpiresAt.ToString("O", CultureInfo.InvariantCulture) : null,
                     next_step = outcome == ElicitationOutcome.Declined ? "The user declined. Nothing ran."
@@ -311,20 +333,40 @@ internal partial class TacticalRmmMcpTools {
                         : ConfirmHint
                 });
             }
-
-            var result = method switch {
-                "PATCH" => await client.PatchAsync<JsonElement>(path, body, cancellationToken: cancellationToken).ConfigureAwait(false),
-                _ => await client.PostAsync<JsonElement>(path, body, cancellationToken: cancellationToken).ConfigureAwait(false)
-            };
-            if (agentId is not null) {
-                await client.InvalidateCacheAsync([TacticalRmmCacheTags.Agent(agentId)], cancellationToken).ConfigureAwait(false);
-            }
-            var extra = new System.Text.Json.Nodes.JsonObject { ["executed"] = true, ["action"] = target };
-            if (readBack is not null) {
-                extra["read_back"] = await readBack(client, cancellationToken).ConfigureAwait(false);
-            }
-            return RenderData(result, extra: extra);
+            return await ExecutePlanAsync(client, plan, target, cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
+    }
+
+    /// <summary>The plan's summary with the agent's hostname, so a person can recognise the target.</summary>
+    internal static async Task<string> DescribeTargetAsync(TacticalRmmClient client, WritePlan plan, CancellationToken cancellationToken) {
+        if (plan.AgentId is null) {
+            return plan.Summary;
+        }
+        var agent = await client.GetCachedAsync<JsonElement>(TacticalRmmCacheTier.Entity, $"/agents/{plan.AgentId}/", null,
+            [TacticalRmmCacheTags.Agent(plan.AgentId)], cancellationToken).ConfigureAwait(false);
+        return Str(agent, "hostname") is { } hostname ? $"{plan.Summary} ({hostname})" : plan.Summary;
+    }
+
+    /// <summary>Runs an approved plan. Callers must have checked policy and obtained the user's approval.</summary>
+    internal static async Task<string> ExecutePlanAsync(TacticalRmmClient client, WritePlan plan, string target, CancellationToken cancellationToken) {
+        if (plan.Execute is { } custom) {
+            return await custom(client, cancellationToken).ConfigureAwait(false);
+        }
+        if (plan.RequestTimeout is { } wait) {
+            client.RequestTimeout = wait;
+        }
+        var result = plan.Method switch {
+            "PATCH" => await client.PatchAsync<JsonElement>(plan.Path, plan.Body, cancellationToken: cancellationToken).ConfigureAwait(false),
+            _ => await client.PostAsync<JsonElement>(plan.Path, plan.Body, cancellationToken: cancellationToken).ConfigureAwait(false)
+        };
+        if (plan.AgentId is not null) {
+            await client.InvalidateCacheAsync([TacticalRmmCacheTags.Agent(plan.AgentId)], cancellationToken).ConfigureAwait(false);
+        }
+        var extra = new System.Text.Json.Nodes.JsonObject { ["executed"] = true, ["action"] = target };
+        if (plan.ReadBack is not null) {
+            extra["read_back"] = await plan.ReadBack(client, cancellationToken).ConfigureAwait(false);
+        }
+        return RenderData(result, extra: extra);
     }
 
     private static int AgentWait(int timeout, McpToolLimits? limits) {

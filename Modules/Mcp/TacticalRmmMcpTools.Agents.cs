@@ -293,16 +293,23 @@ internal partial class TacticalRmmMcpTools {
         [Description("Note text")] string note,
         CancellationToken cancellationToken = default) {
         RequireWritable(policy);
-        var id = AgentId(agent_id);
-        var text = Blank(note) ?? throw new ToolInputException("note is required");
-        if (policy.OperatorDenial("POST", "/agents/notes/") is { } denial) {
+        var plan = AddAgentNotePlan(agent_id, note);
+        if (policy.OperatorDenial(plan.Method, plan.Path) is { } denial) {
             throw new ToolInputException($"not allowed: {denial}");
         }
-        return WithClient(clientFactory, httpContextAccessor, appConfig, async client => {
-            var result = await client.PostAsync<JsonElement>("/agents/notes/", new { agent_id = id, note = text },
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            return ToJson(new { success = true, agent_id = id, message = Message(result) ?? "Note added." });
-        }, cancellationToken);
+        return WithClient(clientFactory, httpContextAccessor, appConfig, client => plan.Execute!(client, cancellationToken), cancellationToken);
+    }
+
+    internal static WritePlan AddAgentNotePlan(string agent_id, string note) {
+        var id = AgentId(agent_id);
+        var text = Blank(note) ?? throw new ToolInputException("note is required");
+        return new WritePlan("POST", "/agents/notes/", id, $"add a note to agent {id}: {McpInteractions.Clip(text)}") {
+            Execute = async (client, ct) => {
+                var result = await client.PostAsync<JsonElement>("/agents/notes/", new { agent_id = id, note = text }, cancellationToken: ct)
+                    .ConfigureAwait(false);
+                return ToJson(new { success = true, agent_id = id, message = Message(result) ?? "Note added." });
+            }
+        };
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = true)]
@@ -320,36 +327,41 @@ internal partial class TacticalRmmMcpTools {
         McpServer? server = null,
         CancellationToken cancellationToken = default) {
         RequireWritable(policy);
+        var plan = MaintenanceModePlan(enabled, agent_id, site_id, client_id);
+        return WithClient(clientFactory, httpContextAccessor, appConfig, async client =>
+            await TypedWriteRefusalAsync(policy, server, plan.Method, plan.Path, ask: plan.AgentId is null, plan.Summary, cancellationToken)
+                .ConfigureAwait(false) ?? await plan.Execute!(client, cancellationToken).ConfigureAwait(false), cancellationToken);
+    }
+
+    internal static WritePlan MaintenanceModePlan(bool enabled, string? agent_id, int? site_id, int? client_id) {
         var targets = (Blank(agent_id) is null ? 0 : 1) + (site_id is null ? 0 : 1) + (client_id is null ? 0 : 1);
         if (targets != 1) {
             throw new ToolInputException("pass exactly one of agent_id, site_id or client_id");
         }
-        return WithClient(clientFactory, httpContextAccessor, appConfig, async client => {
-            JsonElement result;
-            System.Text.Json.Nodes.JsonObject readBack;
-            if (Blank(agent_id) is { } raw) {
-                var id = AgentId(raw);
-                if (await TypedWriteRefusalAsync(policy, server, "PUT", $"/agents/{id}/", ask: false, "", cancellationToken).ConfigureAwait(false) is { } refused) {
-                    return refused;
+        var mode = enabled ? "on" : "off";
+        if (Blank(agent_id) is { } raw) {
+            var id = AgentId(raw);
+            return new WritePlan("PUT", $"/agents/{id}/", id, $"turn maintenance mode {mode} for agent {id}") {
+                Execute = async (client, ct) => {
+                    var result = await client.PutAsync<JsonElement>($"/agents/{id}/", new { maintenance_mode = enabled }, cancellationToken: ct)
+                        .ConfigureAwait(false);
+                    await client.InvalidateCacheAsync([TacticalRmmCacheTags.Agent(id), TacticalRmmCacheTags.Agents], ct).ConfigureAwait(false);
+                    var readBack = await WriteReadBack.MaintenanceModeAsync(client, enabled, id, null, null, ct).ConfigureAwait(false);
+                    return ToJson(new { success = true, maintenance_mode = enabled, message = Message(result), read_back = readBack });
                 }
-                result = await client.PutAsync<JsonElement>($"/agents/{id}/", new { maintenance_mode = enabled },
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
-                await client.InvalidateCacheAsync([TacticalRmmCacheTags.Agent(id), TacticalRmmCacheTags.Agents], cancellationToken).ConfigureAwait(false);
-                readBack = await WriteReadBack.MaintenanceModeAsync(client, enabled, id, null, null, cancellationToken).ConfigureAwait(false);
-            } else {
-                var (type, targetId) = site_id is { } s ? ("Site", Positive(s, "site_id")) : ("Client", Positive(client_id!.Value, "client_id"));
-                var summary = $"turn maintenance mode {(enabled ? "on" : "off")} for every agent of {type.ToLowerInvariant()} {targetId.ToString(CultureInfo.InvariantCulture)}";
-                if (await TypedWriteRefusalAsync(policy, server, "POST", "/agents/maintenance/bulk/", ask: true, summary, cancellationToken)
-                        .ConfigureAwait(false) is { } refused) {
-                    return refused;
-                }
-                result = await client.PostAsync<JsonElement>("/agents/maintenance/bulk/", new { type, id = targetId, action = enabled },
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
-                await client.InvalidateCacheAsync([TacticalRmmCacheTags.Resource(TacticalRmmCacheTags.AgentsArea)], cancellationToken).ConfigureAwait(false);
-                readBack = await WriteReadBack.MaintenanceModeAsync(client, enabled, null, site_id, client_id, cancellationToken).ConfigureAwait(false);
+            };
+        }
+        var (type, targetId) = site_id is { } s ? ("Site", Positive(s, "site_id")) : ("Client", Positive(client_id!.Value, "client_id"));
+        return new WritePlan("POST", "/agents/maintenance/bulk/", null,
+            $"turn maintenance mode {mode} for every agent of {type.ToLowerInvariant()} {targetId.ToString(CultureInfo.InvariantCulture)}") {
+            Execute = async (client, ct) => {
+                var result = await client.PostAsync<JsonElement>("/agents/maintenance/bulk/", new { type, id = targetId, action = enabled }, cancellationToken: ct)
+                    .ConfigureAwait(false);
+                await client.InvalidateCacheAsync([TacticalRmmCacheTags.Resource(TacticalRmmCacheTags.AgentsArea)], ct).ConfigureAwait(false);
+                var readBack = await WriteReadBack.MaintenanceModeAsync(client, enabled, null, site_id, client_id, ct).ConfigureAwait(false);
+                return ToJson(new { success = true, maintenance_mode = enabled, message = Message(result), read_back = readBack });
             }
-            return ToJson(new { success = true, maintenance_mode = enabled, message = Message(result), read_back = readBack });
-        }, cancellationToken);
+        };
     }
 
     [McpServerTool(ReadOnly = true, Idempotent = true, OpenWorld = true)]

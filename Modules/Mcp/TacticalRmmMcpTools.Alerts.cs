@@ -100,6 +100,16 @@ internal partial class TacticalRmmMcpTools {
         McpServer? server = null,
         CancellationToken cancellationToken = default) {
         RequireWritable(policy);
+        var plan = UpdateAlertPlan(ids, action, snooze_days);
+        if (await TypedWriteRefusalAsync(policy, server, plan.Method, plan.Path, ask: !plan.Summary.StartsWith("unsnooze", StringComparison.Ordinal),
+                plan.Summary, cancellationToken).ConfigureAwait(false) is { } refused) {
+            return refused;
+        }
+        return await WithClient(clientFactory, httpContextAccessor, appConfig, client => plan.Execute!(client, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    internal static WritePlan UpdateAlertPlan(int[] ids, string action, int? snooze_days) {
         if (ids is null || ids.Length == 0 || ids.Length > 500 || ids.Any(i => i <= 0)) {
             throw new ToolInputException("ids must be 1-500 positive alert ids");
         }
@@ -113,28 +123,26 @@ internal partial class TacticalRmmMcpTools {
         var bulk = verb != "unsnooze" && ids.Length > 1;
         var summary = $"{verb} {(ids.Length == 1 ? "alert" : $"{ids.Length.ToString(CultureInfo.InvariantCulture)} alerts")} {string.Join(", ", ids.Take(20))}"
             + (ids.Length > 20 ? "…" : "") + (verb == "snooze" ? $" for {snooze_days!.Value.ToString(CultureInfo.InvariantCulture)} days" : "");
-        if (await TypedWriteRefusalAsync(policy, server, bulk ? "POST" : "PUT", bulk ? "/alerts/bulk/" : $"/alerts/{ids[0].ToString(CultureInfo.InvariantCulture)}/",
-                ask: verb != "unsnooze", summary, cancellationToken).ConfigureAwait(false) is { } refused) {
-            return refused;
-        }
-        return await WithClient(clientFactory, httpContextAccessor, appConfig, async client => {
-            if (bulk) {
-                await client.PostAsync<JsonElement>("/alerts/bulk/", verb == "snooze"
-                        ? new { bulk_action = verb, alerts = ids, snooze_days }
-                        : (object)new { bulk_action = verb, alerts = ids },
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
-            } else {
-                foreach (var id in ids) {
-                    await client.PutAsync<JsonElement>($"/alerts/{id}/", verb == "snooze"
-                            ? new { type = verb, snooze_days }
-                            : (object)new { type = verb },
-                        cancellationToken: cancellationToken).ConfigureAwait(false);
+        return new WritePlan(bulk ? "POST" : "PUT", bulk ? "/alerts/bulk/" : $"/alerts/{ids[0].ToString(CultureInfo.InvariantCulture)}/", null, summary) {
+            Execute = async (client, ct) => {
+                if (bulk) {
+                    await client.PostAsync<JsonElement>("/alerts/bulk/", verb == "snooze"
+                            ? new { bulk_action = verb, alerts = ids, snooze_days }
+                            : (object)new { bulk_action = verb, alerts = ids },
+                        cancellationToken: ct).ConfigureAwait(false);
+                } else {
+                    foreach (var id in ids) {
+                        await client.PutAsync<JsonElement>($"/alerts/{id}/", verb == "snooze"
+                                ? new { type = verb, snooze_days }
+                                : (object)new { type = verb },
+                            cancellationToken: ct).ConfigureAwait(false);
+                    }
                 }
+                await client.InvalidateCacheAsync([TacticalRmmCacheTags.Alerts, .. ids.Select(TacticalRmmCacheTags.Alert)], ct).ConfigureAwait(false);
+                var readBack = await WriteReadBack.AlertsAsync(client, ids, verb, ct).ConfigureAwait(false);
+                return ToJson(new { success = true, action = verb, ids, snooze_days = verb == "snooze" ? snooze_days : null, read_back = readBack });
             }
-            await client.InvalidateCacheAsync([TacticalRmmCacheTags.Alerts, .. ids.Select(TacticalRmmCacheTags.Alert)], cancellationToken).ConfigureAwait(false);
-            var readBack = await WriteReadBack.AlertsAsync(client, ids, verb, cancellationToken).ConfigureAwait(false);
-            return ToJson(new { success = true, action = verb, ids, snooze_days = verb == "snooze" ? snooze_days : null, read_back = readBack });
-        }, cancellationToken).ConfigureAwait(false);
+        };
     }
 
     [McpServerTool(ReadOnly = true, Idempotent = true, OpenWorld = true)]
