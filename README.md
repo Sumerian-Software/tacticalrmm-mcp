@@ -7,6 +7,8 @@ An [MCP](https://modelcontextprotocol.io/) server for [Tactical RMM](https://git
 
 > **Disclaimer:** This is an independent open-source project. It is not affiliated with, endorsed by, or supported by Amidaware.
 
+Release history is in [GitHub Releases](https://github.com/Sumerian-Software/tacticalrmm-mcp/releases). Container images are published as semver tags on [GitHub Container Registry](https://github.com/orgs/Sumerian-Software/packages/container/package/tacticalrmm-mcp) (`ghcr.io/sumerian-software/tacticalrmm-mcp:<version>`). Releases up to 0.1.0-alpha.6 are also on Docker Hub as `redanthrax/tacticalrmm-mcp:<version>`; later ones are on GHCR only.
+
 ## Highlights
 
 ### Sign in as yourself, with Tactical RMM SSO

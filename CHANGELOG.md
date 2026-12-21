@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/redanthrax/tacticalrmm-mcp/releases) and Docker Hub semver tags (`redanthrax/tacticalrmm-mcp:<version>`).
+All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/Sumerian-Software/tacticalrmm-mcp/releases) and GitHub Container Registry semver tags (`ghcr.io/sumerian-software/tacticalrmm-mcp:<version>`). Releases up to 0.1.0-alpha.6 are also on Docker Hub as `redanthrax/tacticalrmm-mcp:<version>`.
 
 ## [0.1.0-alpha.6] - 2026-12-19
 
