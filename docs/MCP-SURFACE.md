@@ -10,7 +10,7 @@ All tools are prefixed `trmm_`. They run as the signed-in Tactical RMM user, so 
 |---|---|---|
 | `core` | yes | `auth_status`, `whoami`, `sign_out`, `clear_cache` |
 | `api` | yes | `api_search`, `api_describe`, `api_get`, `api_invoke` |
-| `agents` | yes | `list_agents`, `get_agent`, `get_agent_history`, `list_agent_checks`, `get_check_history`, `list_agent_tasks`, `list_agent_software`, `list_agent_updates`, `list_agent_services`, `get_event_log`, `list_agent_processes`, `list_agent_notes`, `list_pending_actions`, `add_agent_note`, `set_maintenance_mode` |
+| `agents` | yes | `fleet_summary`, `list_agents`, `get_agent`, `get_agent_history`, `list_agent_checks`, `get_check_history`, `list_agent_tasks`, `list_agent_software`, `list_agent_updates`, `list_agent_services`, `get_event_log`, `list_agent_processes`, `list_agent_notes`, `list_pending_actions`, `add_agent_note`, `set_maintenance_mode` |
 | `clients` | yes | `list_clients`, `get_client`, `list_sites` |
 | `alerts` | yes | `list_alerts`, `get_alert`, `update_alert` |
 | `scripts` | yes | `list_scripts`, `get_script`, `list_script_history` |
