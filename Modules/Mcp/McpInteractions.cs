@@ -73,7 +73,7 @@ internal static class McpInteractions {
 
     private const int PromptDetailChars = 600;
 
-    private static string Clip(string text) => text.Length <= PromptDetailChars ? text : text[..PromptDetailChars] + "…";
+    internal static string Clip(string text) => text.Length <= PromptDetailChars ? text : text[..PromptDetailChars] + "…";
 
     internal static bool TryExtractPendingConfirmation(string json, out string token, out string summary) {
         token = "";
