@@ -2,8 +2,8 @@ apiVersion: v2
 name: tacticalrmm-mcp
 description: A Helm chart for the Tactical RMM MCP server, with users signing in to Tactical RMM through SSO or local login
 type: application
-version: 0.1.0-alpha.8
-appVersion: "0.1.0-alpha.8"
+version: 0.1.0-alpha.9
+appVersion: "0.1.0-alpha.9"
 keywords:
   - tacticalrmm
   - mcp

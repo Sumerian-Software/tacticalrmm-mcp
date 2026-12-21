@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/Sumerian-Software/tacticalrmm-mcp/releases) and GitHub Container Registry semver tags (`ghcr.io/sumerian-software/tacticalrmm-mcp:<version>`). Releases up to 0.1.0-alpha.6 are also on Docker Hub as `redanthrax/tacticalrmm-mcp:<version>`.
 
-## [Unreleased]
+## [0.1.0-alpha.9] - 2026-12-21
 
 ### Added
 - Alert worker (off unless `TRMM_ALERT_WORKER_RULES_FILE` is set): alerts matching operator-written rules are investigated by a model, read-only through this server's own MCP tools as a chosen Tactical RMM user, which may propose one write for a technician to approve and add a note on the agent. Provider-agnostic: any OpenAI-compatible API (`TRMM_ALERT_WORKER_PROVIDER=openai`) or Anthropic. Runs once per alert and rule, with daily, token and time limits. See SETUP.md "Alert worker" and docs/alert-worker.example.json.
