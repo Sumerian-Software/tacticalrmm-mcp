@@ -14,7 +14,9 @@ Every call runs as you, the signed-in Tactical RMM user: your role's permissions
 
 Start from **`client_health_check`** with the client id (ask "list my clients" first if you don't know it).
 
-The assistant reads the client and its sites (`trmm_get_client`), lists its agents (`trmm_list_agents`) to count offline agents, pending reboots and agents not seen for a week, pulls the client's active alerts (`trmm_list_alerts`), and checks the worst agents (`trmm_list_agent_checks`). You get fleet size, availability, the top failing checks, the patch and reboot backlog, and recommended actions.
+The assistant reads the client and its sites (`trmm_get_client`), and gets the rollup from `trmm_fleet_summary`: agents online, offline and overdue, not seen for a week, needing a reboot, with patches pending or in maintenance mode, and the failing checks grouped by type with example hosts. Then it pulls the client's active alerts (`trmm_list_alerts`) and looks closer at the worst agents (`trmm_list_agent_checks`). You get fleet size, availability, the top failing checks, the patch and reboot backlog, and recommended actions.
+
+For the whole fleet at once, ask for a fleet summary: `trmm_fleet_summary` without a client gives the same counts per client, worst first, and reports progress while it reads failing checks (up to 50 agents; narrow by client or site for more).
 
 For alerts across every client, use **`triage_alerts`** (optionally with `severity` and a client name): it groups alerts by agent and check, calls out noisy checks, and recommends what to investigate, snooze or resolve. It only calls `trmm_update_alert` after you confirm which alerts.
 

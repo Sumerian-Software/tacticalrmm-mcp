@@ -140,7 +140,7 @@ internal sealed class McpToolsets {
         Add(Api, false, "api_search", "api_describe", "api_get", "api_invoke");
         Add(Agents, false, "list_agents", "get_agent", "get_agent_history", "list_agent_checks", "list_agent_tasks",
             "list_agent_software", "list_agent_updates", "list_agent_services", "list_agent_notes", "list_pending_actions",
-            "get_check_history", "get_event_log", "list_agent_processes");
+            "get_check_history", "get_event_log", "list_agent_processes", "fleet_summary");
         Add(Agents, true, "add_agent_note", "set_maintenance_mode");
         Add(Clients, false, "list_clients", "get_client", "list_sites");
         Add(Alerts, false, "list_alerts", "get_alert");

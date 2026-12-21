@@ -179,8 +179,8 @@ internal sealed class TacticalRmmMcpPrompts {
 
             Steps:
             1. Read the client and its sites with trmm_get_client.
-            2. List its agents with trmm_list_agents (client_id={clientId}): count offline agents, agents needing a reboot,
-               agents in maintenance mode, and agents not seen for over 7 days.
+            2. Call trmm_fleet_summary (client_id={clientId}) for agents offline, overdue, not seen for 7 days, needing a reboot,
+               with patches pending or in maintenance mode, and the failing checks grouped by type.
             3. Call trmm_list_alerts and keep the alerts for this client's agents; group them by check.
             4. For agents with failing checks or many alerts, read them with trmm_list_agent_checks.
             5. Summarise: fleet size, availability, top failing checks, patch and reboot backlog, and recommended actions.
