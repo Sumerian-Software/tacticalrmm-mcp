@@ -2,9 +2,11 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/Sumerian-Software/tacticalrmm-mcp/releases) and GitHub Container Registry semver tags (`ghcr.io/sumerian-software/tacticalrmm-mcp:<version>`). Releases up to 0.1.0-alpha.6 are also on Docker Hub as `redanthrax/tacticalrmm-mcp:<version>`.
 
-## [Unreleased]
+## [0.1.0-alpha.7] - 2026-12-21
 
 ### Changed
+- The project moved to [Sumerian Software](https://github.com/Sumerian-Software/tacticalrmm-mcp). Images are published to `ghcr.io/sumerian-software/tacticalrmm-mcp` instead of Docker Hub, and the Helm chart's default repository points there.
+- Relicensed under the GNU AGPL v3; see LICENSE and NOTICE, which the image now ships. Releases up to 0.1.0-alpha.6 stay under MIT.
 - Settings come from environment variables and `dotnet user-secrets`; `.env` files are no longer read. Move a local `.env` into user secrets (`dotnet user-secrets set TRMM_URL ...`). `scripts/local-mcp.sh` and `scripts/local-channel.sh` pass your user secrets to the container and need `jq`.
 
 ### Fixed
