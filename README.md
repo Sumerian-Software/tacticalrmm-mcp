@@ -29,6 +29,7 @@ Release history is in [GitHub Releases](https://github.com/Sumerian-Software/tac
 - **Triggers:** route alert events, cron schedules or on-demand fires to any external runner as HMAC-signed CloudEvents 1.0 ([docs/triggers.example.json](docs/triggers.example.json)).
 - **Claude Code channel:** push new alert events into a running Claude Code session (`--channel`).
 - **Approve later:** a model or runner proposes a write (`trmm_proposal_create`); a technician approves it from any client that can confirm, and it runs once, as them.
+- **Alert worker:** alerts matching your rules are investigated by a model of your choice (any OpenAI-compatible API or Anthropic), read-only, which can propose a fix for a technician to approve.
 
 ### Production deployment
 - One binary, three modes: desktop **stdio**, **Docker** (HTTP) and **Kubernetes** (Helm; non-root, read-only rootfs, NetworkPolicy).
