@@ -201,7 +201,7 @@ MCP_SERVICE_CLIENT_SECRET_FILE=/run/secrets/mcp/service_client_secret
 TRMM_SERVICE_API_KEY_FILE=/run/secrets/trmm/service_api_key
 ```
 
-Calls made with those tokens act as the Tactical RMM user that owns the API key.
+Calls made with those tokens act as the Tactical RMM user that owns the API key. [INTEROP-SPEC.md](INTEROP-SPEC.md) covers the token request, trigger deliveries and signature verification for runner authors.
 
 ## Configuration
 
