@@ -45,7 +45,7 @@ internal static class McpCompletions {
         };
     }
 
-    private static string[] Candidates(Reference? reference, string? argumentName, McpToolsets? toolsets) {
+    internal static string[] Candidates(Reference? reference, string? argumentName, McpToolsets? toolsets) {
         if (reference is null || string.IsNullOrWhiteSpace(argumentName)) {
             return [];
         }
@@ -55,6 +55,7 @@ internal static class McpCompletions {
                 (name, arg) switch {
                     (TacticalRmmMcpPrompts.TriageInboxName, "type") => EventInboxDeliveries.RecordTypes,
                     (TacticalRmmMcpPrompts.TriageAlertsName, "severity") => Severities,
+                    (TacticalRmmMcpPrompts.PsaTicketNoteName, "audience") => TacticalRmmMcpPrompts.Audiences,
                     _ => []
                 },
             _ => []
