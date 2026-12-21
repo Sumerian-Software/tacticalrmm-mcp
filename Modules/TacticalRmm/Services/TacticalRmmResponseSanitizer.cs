@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using TacticalRmmMcp.Modules.Common;
 using TacticalRmmMcp.Modules.Common.Security;
+using TacticalRmmMcp.Modules.Common.Models;
 
 namespace TacticalRmmMcp.Modules.TacticalRmm.Services;
 
@@ -124,7 +125,7 @@ internal static class TacticalRmmResponseSanitizer {
 
     // Off by default: 4xx bodies can echo request data. Operators turn it on briefly to diagnose rejections.
     internal static bool LogUpstreamErrors =>
-        Environment.GetEnvironmentVariable(LogUpstreamErrorsEnv) is "1" or "true";
+        AppSettings.Get(LogUpstreamErrorsEnv) is "1" or "true";
 
     internal static string UpstreamExcerpt(string body) {
         var clean = LogValue.Clean(body);

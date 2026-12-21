@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/Sumerian-Software/tacticalrmm-mcp/releases) and GitHub Container Registry semver tags (`ghcr.io/sumerian-software/tacticalrmm-mcp:<version>`). Releases up to 0.1.0-alpha.6 are also on Docker Hub as `redanthrax/tacticalrmm-mcp:<version>`.
 
+## [Unreleased]
+
+### Changed
+- Settings come from environment variables and `dotnet user-secrets`; `.env` files are no longer read. Move a local `.env` into user secrets (`dotnet user-secrets set TRMM_URL ...`). `scripts/local-mcp.sh` and `scripts/local-channel.sh` pass your user secrets to the container and need `jq`.
+
+### Fixed
+- The server read user secrets under another project's id, and most settings ignored user secrets.
+
 ## [0.1.0-alpha.6] - 2026-12-19
 
 ### Security

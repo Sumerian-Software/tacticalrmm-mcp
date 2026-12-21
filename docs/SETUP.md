@@ -12,6 +12,7 @@
 - [Connecting MCP clients](#connecting-mcp-clients)
 - [Alert webhook](#alert-webhook)
 - [Headless callers (client_credentials)](#headless-callers-client_credentials)
+- [Configuration](#configuration)
 - [Configuration reference](#configuration-reference)
 
 ## How sign-in works
@@ -130,7 +131,7 @@ Desktop MCP clients start the server as a subprocess:
 }
 ```
 
-Put `TRMM_URL` in `.env`. The server opens a sign-in page on `http://localhost:3000/login`. SSO can't work here, because `localhost` never receives Tactical RMM's cookie, so stdio mode uses one of these:
+Set `TRMM_URL` with `dotnet user-secrets set TRMM_URL https://api.example.com` (see [Configuration](#configuration)). The server opens a sign-in page on `http://localhost:3000/login`. SSO can't work here, because `localhost` never receives Tactical RMM's cookie, so stdio mode uses one of these:
 
 - **Local sign-in**: the default. Username, password and TOTP on the local sign-in page.
 - **`TRMM_API_KEY`**: a Tactical RMM API key (Settings > Global Settings > API Keys) used until someone signs in. The key acts as the user it belongs to, so create it for a user whose role fits what you'll ask the assistant to do.
@@ -138,7 +139,8 @@ Put `TRMM_URL` in `.env`. The server opens a sign-in page on `http://localhost:3
 ## Docker (HTTP)
 
 ```bash
-cp .env.example .env    # set TRMM_URL, AUTH_BASE_URL and the SSO settings
+export TRMM_URL=https://api.example.com AUTH_BASE_URL=https://mcp.example.com
+export TRMM_DPKEY_SECRET="$(openssl rand -hex 32)"   # keep it: the key ring can't be read without it
 docker compose up -d
 ```
 
@@ -201,6 +203,21 @@ TRMM_SERVICE_API_KEY_FILE=/run/secrets/trmm/service_api_key
 
 Calls made with those tokens act as the Tactical RMM user that owns the API key.
 
+## Configuration
+
+The server reads each setting from an environment variable, and otherwise from the project's [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), which live in your user profile outside the checkout. An environment variable wins over a user secret of the same name.
+
+- **From source (stdio or `dotnet run -- --http`):** use user secrets.
+
+  ```bash
+  dotnet user-secrets set TRMM_URL https://api.example.com
+  dotnet user-secrets set TRMM_API_KEY <key>
+  dotnet user-secrets list
+  ```
+
+  `scripts/local-mcp.sh` and `scripts/local-channel.sh` pass the same user secrets to their containers, so they need no local .NET SDK beyond the one-time `dotnet user-secrets set` (or edit `secrets.json` by hand: `~/.microsoft/usersecrets/<id>/secrets.json`, `%APPDATA%\Microsoft\UserSecrets\<id>\secrets.json` on Windows, with `<id>` the `UserSecretsId` in `TacticalRmmMcp.csproj`). They need `jq` to read it.
+- **Docker and Kubernetes:** use environment variables, and give secrets as files with the `_FILE` variants (Docker or Kubernetes secrets, a CSI driver).
+
 ## Configuration reference
 
 | Variable | Default | Meaning |
@@ -238,5 +255,8 @@ Calls made with those tokens act as the Tactical RMM user that owns the API key.
 | `TRUSTED_PROXY_CIDRS` | loopback | Reverse proxies whose `X-Forwarded-For`/`-Proto` are trusted. Set it to your proxy's address range, or every client shares the proxy's rate limits; anything in the range can claim any client IP |
 | `MCP_METRICS_ENABLED`, `MCP_METRICS_TOKEN` | | Prometheus `/metrics` |
 | `TRMM_TIMEZONE` | UTC | Organisation time zone for date hints |
+| `MCP_TOOL_TIMEOUT_SECONDS` | `200` | Longest a tool call may run (1 to 230) |
+| `MCP_ACCESS_TOKEN_TTL_SECONDS`, `MCP_SESSION_MAX_AGE_DAYS` | `3600`, `30` | MCP access token lifetime, and how long a sign-in lasts before the user must sign in again |
+| `LOG_FORMAT` | `text` | `text` or `json` |
 
 Every secret also accepts a `_FILE` variant that names a file holding the value.

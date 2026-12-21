@@ -1,3 +1,5 @@
+using TacticalRmmMcp.Modules.Common.Models;
+
 namespace TacticalRmmMcp.Modules.Common.Security;
 
 /// <summary>
@@ -42,7 +44,7 @@ internal static class McpCorsConfiguration {
     }
 
     internal static IReadOnlyList<string> GetAllowedOrigins() {
-        var env = Environment.GetEnvironmentVariable(OriginsEnv);
+        var env = AppSettings.Get(OriginsEnv);
         if (!string.IsNullOrWhiteSpace(env)) {
             return env.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Where(static origin => !string.IsNullOrWhiteSpace(origin))

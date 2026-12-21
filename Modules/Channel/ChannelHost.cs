@@ -4,6 +4,7 @@ using System.Text.Json.Serialization.Metadata;
 using ModelContextProtocol.Authentication;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using TacticalRmmMcp.Modules.Common.Models;
 using TacticalRmmMcp.Modules.Mcp;
 
 namespace TacticalRmmMcp.Modules.Channel;
@@ -24,7 +25,7 @@ internal static class ChannelHost {
     public static async Task<int> RunAsync() {
         ChannelOptions options;
         try {
-            options = ChannelOptions.FromConfiguration(new ConfigurationBuilder().AddEnvironmentVariables().Build());
+            options = ChannelOptions.FromConfiguration(new ConfigurationBuilder().AddUserSecretsAndEnvironment().Build());
         } catch (InvalidOperationException ex) {
             await Console.Error.WriteLineAsync("Tactical RMM channel: " + ex.Message).ConfigureAwait(false);
             return 2;

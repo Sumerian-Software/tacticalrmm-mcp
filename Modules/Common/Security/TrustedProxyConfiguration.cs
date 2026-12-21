@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.HttpOverrides;
+using TacticalRmmMcp.Modules.Common.Models;
 
 namespace TacticalRmmMcp.Modules.Common.Security;
 
@@ -12,7 +13,7 @@ internal static class TrustedProxyConfiguration {
             options.KnownIPNetworks.Clear();
             options.KnownProxies.Clear();
 
-            var raw = Environment.GetEnvironmentVariable("TRUSTED_PROXY_CIDRS");
+            var raw = AppSettings.Get("TRUSTED_PROXY_CIDRS");
             if (string.Equals(raw, "none", StringComparison.OrdinalIgnoreCase)) {
                 options.ForwardedHeaders = ForwardedHeaders.None;
                 return;

@@ -1,3 +1,5 @@
+using TacticalRmmMcp.Modules.Common.Models;
+
 namespace TacticalRmmMcp.Modules.Common.Security;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace TacticalRmmMcp.Modules.Common.Security;
 /// </summary>
 internal static class SecretEnv {
     public static string? Get(string name) {
-        var filePath = Environment.GetEnvironmentVariable(name + "_FILE");
+        var filePath = AppSettings.Get(name + "_FILE");
         if (!string.IsNullOrWhiteSpace(filePath)) {
             try {
                 return File.ReadAllText(filePath).TrimEnd('\r', '\n', ' ');
@@ -16,7 +18,7 @@ internal static class SecretEnv {
                     $"Failed to read secret from {name}_FILE at '{filePath}'.", ex);
             }
         }
-        return Environment.GetEnvironmentVariable(name);
+        return AppSettings.Get(name);
     }
 
     public static bool IsSet(string name) => !string.IsNullOrWhiteSpace(Get(name));

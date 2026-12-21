@@ -51,6 +51,7 @@ internal static class HttpHost {
             ("TRMM_SSO_BASE_URL", appConfig.TacticalRmm.SsoEnabled ? appConfig.TacticalRmm.SsoBaseUrl : null));
 
         var builder = WebApplication.CreateBuilder(args);
+        builder.Configuration.AddUserSecretsAndEnvironment(args);
 
         // HTTP/AKS mode: never silently fall back to "default" session for handlers
         // that lack an HttpContext. Each request must carry its own bearer.

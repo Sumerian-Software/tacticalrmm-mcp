@@ -4,7 +4,7 @@ using TacticalRmmMcp.Modules.Common.Security;
 namespace TacticalRmmMcp.Modules.Common.Models;
 
 /// <summary>
-/// Application configuration loaded from environment variables
+/// Application configuration loaded from environment variables and user secrets
 /// </summary>
 internal class AppConfig {
     public TacticalRmmSettings TacticalRmm { get; set; } = new();
@@ -18,10 +18,7 @@ internal class AppConfig {
     public int HttpPort { get; init; }
 
     public static AppConfig LoadFromEnvironment() {
-        var config = new ConfigurationBuilder()
-            .AddUserSecrets(typeof(AppConfig).Assembly, optional: true)
-            .AddEnvironmentVariables()
-            .Build();
+        var config = new ConfigurationBuilder().AddUserSecretsAndEnvironment().Build();
         return LoadFromConfiguration(config);
     }
 
@@ -29,7 +26,7 @@ internal class AppConfig {
         ArgumentNullException.ThrowIfNull(config);
 
         var tacticalRmmUrl = (config["TRMM_URL"]
-            ?? throw new InvalidOperationException("TRMM_URL environment variable is required (the Tactical RMM API URL, e.g. https://api.example.com)"))
+            ?? throw new InvalidOperationException("TRMM_URL is required (the Tactical RMM API URL, e.g. https://api.example.com); set it with dotnet user-secrets or in the environment"))
             .TrimEnd('/');
         if (!Uri.TryCreate(tacticalRmmUrl, UriKind.Absolute, out var apiUri) || (apiUri.Scheme != "https" && apiUri.Scheme != "http")) {
             throw new InvalidOperationException("TRMM_URL must be an absolute http(s) URL");

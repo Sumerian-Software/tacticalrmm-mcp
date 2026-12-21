@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using TacticalRmmMcp.Modules.Common.Security;
 using TacticalRmmMcp.Modules.Mcp;
+using TacticalRmmMcp.Modules.Common.Models;
 
 namespace TacticalRmmMcp.Modules.Authentication.Services;
 
@@ -25,7 +26,7 @@ internal sealed record ClientCredentialsOptions {
     public string TacticalRmmApiKey { get; init; } = "";
 
     internal static bool IsConfigured =>
-        McpRuntime.HostMode == McpHostMode.Http && IsEnabledFlag(Environment.GetEnvironmentVariable(EnabledEnv));
+        McpRuntime.HostMode == McpHostMode.Http && IsEnabledFlag(AppSettings.Get(EnabledEnv));
 
     internal static ClientCredentialsOptions FromConfiguration(IConfiguration configuration, McpHostMode? hostMode = null) {
         ArgumentNullException.ThrowIfNull(configuration);

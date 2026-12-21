@@ -37,14 +37,14 @@ internal static class OAuthDiscovery {
         SecretEnv.IsSet(DcrInitialAccessTokenEnv);
 
     public static bool IsOpenDcrEnabled() {
-        if (IsTruthy(Environment.GetEnvironmentVariable(OpenDcrEnv))) {
+        if (IsTruthy(AppSettings.Get(OpenDcrEnv))) {
             return true;
         }
         return !IsDcrInitialAccessTokenConfigured();
     }
 
     public static bool RequiresDcrInitialAccessToken() =>
-        IsDcrInitialAccessTokenConfigured() && !IsTruthy(Environment.GetEnvironmentVariable(OpenDcrEnv));
+        IsDcrInitialAccessTokenConfigured() && !IsTruthy(AppSettings.Get(OpenDcrEnv));
 
     public static string? GetDcrInitialAccessToken() =>
         SecretEnv.Get(DcrInitialAccessTokenEnv);

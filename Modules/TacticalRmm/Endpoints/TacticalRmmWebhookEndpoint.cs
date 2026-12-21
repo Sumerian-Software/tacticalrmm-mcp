@@ -151,7 +151,7 @@ internal static class TacticalRmmWebhookEndpoint {
         if (separator < 0) {
             return false;
         }
-        var username = Environment.GetEnvironmentVariable(UsernameEnv) is { Length: > 0 } u ? u : DefaultUsername;
+        var username = AppSettings.Get(UsernameEnv) is { Length: > 0 } u ? u : DefaultUsername;
         var userMatches = SameSecret(decoded[..separator], username);
         var secretMatches = SameSecret(decoded[(separator + 1)..], secret);
         return userMatches && secretMatches;
