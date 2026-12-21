@@ -38,6 +38,7 @@ Release history is in [GitHub Releases](https://github.com/Sumerian-Software/tac
 
 | Guide | What's inside |
 |---|---|
+| [Usage guide](docs/USAGE-GUIDE.md) | Worked examples: morning review, working an alert, handoffs and ticket notes, patch day, maintenance windows, runbooks |
 | [Setup & Deployment](docs/SETUP.md) | Sign-in and SSO (both deployment options, troubleshooting), stdio, Docker, Helm, alert webhook, configuration reference |
 | [MCP Surface](docs/MCP-SURFACE.md) | Toolsets and tools, actions safety, raw API tiers and policy, prompts, resources |
 | [Interop spec](docs/INTEROP-SPEC.md) | For runner authors: trigger deliveries, signature verification, `client_credentials`, runner lifecycle |
