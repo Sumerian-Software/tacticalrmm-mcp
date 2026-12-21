@@ -33,7 +33,6 @@ data/
 !helm/*.md
 README.md
 CONTRIBUTING.md
-LICENSE
 CHANGELOG.md
 
 # Development files

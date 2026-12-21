@@ -1,7 +1,7 @@
 # Tactical RMM MCP Server
 
 [![CI](https://github.com/redanthrax/tacticalrmm-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/redanthrax/tacticalrmm-mcp/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 
 An [MCP](https://modelcontextprotocol.io/) server for [Tactical RMM](https://github.com/amidaware/tacticalrmm). It lets **Claude**, **ChatGPT**, **GitHub Copilot**, **Gemini** or any other MCP client work with your agents, checks, alerts, scripts and clients. Every call runs **as the signed-in Tactical RMM user**, through Tactical RMM's own **SSO** or a local sign-in.
 
@@ -88,4 +88,4 @@ Set `MCP_METRICS_ENABLED=1` and `MCP_METRICS_TOKEN`, then scrape `/metrics` with
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Tactical RMM MCP is free software from Sumerian Software, licensed under the [GNU Affero General Public License v3](LICENSE); see [NOTICE](NOTICE). If you modify it and let others use it over a network, you must offer them your modified source. Running it unmodified for your own organisation carries no such obligation. Releases up to 0.1.0-alpha.6 were published under the MIT license.
