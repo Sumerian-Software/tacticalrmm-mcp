@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using TacticalRmmMcp.Modules.AlertWorker;
 using TacticalRmmMcp.Modules.Authentication.Services;
 using TacticalRmmMcp.Modules.Common.Models;
 using TacticalRmmMcp.Modules.Hosting;
@@ -125,6 +126,23 @@ public sealed class McpToolsetHostTests : IAsyncLifetime {
 
     private async Task<Dictionary<string, JsonElement>> ToolsAsync() =>
         (await McpAsync("tools/list")).GetProperty("tools").EnumerateArray().ToDictionary(t => t.GetProperty("name").GetString()!);
+
+    [Fact]
+    public async Task The_alert_worker_reaches_this_server_as_an_ordinary_mcp_client() {
+        await StartAsync(("MCP_TOOLSETS", "default"));
+        var session = await _app!.Services.GetRequiredService<ITokenStore>().CreateSessionAsync("knox_worker", "",
+            DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds(), "alert-worker", clientId: AlertWorkerOptions.ClientId);
+
+        await using var host = await McpLoopbackToolHost.ConnectAsync(new Uri(_client.BaseAddress!, "/mcp"), session.AccessToken, _client,
+            Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance, CancellationToken.None);
+        var tools = await host.ListToolsAsync(CancellationToken.None);
+        var (content, isError) = await host.CallAsync("trmm_list_agents", JsonElement.Parse("{}"), CancellationToken.None);
+
+        Assert.Contains(tools, t => t.Name == "trmm_list_agents" && t.Parameters.ValueKind == JsonValueKind.Object);
+        Assert.DoesNotContain(tools, t => t.Name == "trmm_run_command");
+        Assert.False(isError, content);
+        Assert.Contains("web-01", content, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task Tool_schemas_expose_no_injected_services() {

@@ -133,7 +133,7 @@ internal partial class TacticalRmmMcpTools {
         var hash = Blank(content_hash)?.ToLowerInvariant();
         var tenant = TacticalRmmReadCache.TenantKey(config);
         if (await IsServiceSessionAsync(httpContextAccessor, tokenStore, clientCredentials, cancellationToken).ConfigureAwait(false)) {
-            throw new ToolInputException("a headless client_credentials session can propose but never approve: a person approves");
+            throw new ToolInputException("a headless session (client_credentials or the alert worker) can propose but never approve: a person approves");
         }
         var proposal = await VisibleProposalAsync(store, tenant, key, clientFactory, httpContextAccessor, cancellationToken).ConfigureAwait(false);
         if (proposal is null) {
@@ -237,12 +237,12 @@ internal partial class TacticalRmmMcpTools {
 
     private static async Task<bool> IsServiceSessionAsync(
         IHttpContextAccessor? httpContextAccessor, ITokenStore tokenStore, ClientCredentialsOptions? clientCredentials, CancellationToken cancellationToken) {
-        if (clientCredentials is not { ServiceClientId.Length: > 0 } service
-            || httpContextAccessor?.HttpContext?.Items[McpAuthenticationService.McpSessionIdContextKey] is not string sessionId) {
+        if (httpContextAccessor?.HttpContext?.Items[McpAuthenticationService.McpSessionIdContextKey] is not string sessionId
+            || await tokenStore.GetSessionAsync(sessionId, cancellationToken).ConfigureAwait(false) is not { ClientId: { } clientId }) {
             return false;
         }
-        var session = await tokenStore.GetSessionAsync(sessionId, cancellationToken).ConfigureAwait(false);
-        return string.Equals(session?.ClientId, service.ServiceClientId, StringComparison.Ordinal);
+        return clientId == AlertWorker.AlertWorkerOptions.ClientId
+            || (clientCredentials is { ServiceClientId.Length: > 0 } service && clientId == service.ServiceClientId);
     }
 
     /// <summary>The proposal if the caller can see its agent; null when nobody is signed in. Hidden proposals read as unknown.</summary>

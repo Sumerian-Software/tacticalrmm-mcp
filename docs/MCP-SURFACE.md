@@ -38,6 +38,8 @@ The opt-in `proposals` toolset lets anyone, a model or a headless runner include
 - **Reject or expire:** `trmm_proposal_reject` stops a proposal for good. Pending proposals expire after `TRMM_PROPOSAL_TTL_HOURS` (default 24). At most `TRMM_PROPOSAL_MAX_PENDING` (default 200) can be pending at once, and decided proposals are kept for 7 days.
 - **Who sees what:** proposals for agents a user can't see in Tactical RMM are hidden from them. A proposal's reason was written by its proposer and is flagged as untrusted.
 
+The optional alert worker files proposals on its own: see [SETUP.md#alert-worker](SETUP.md#alert-worker).
+
 Proposals are kept in memory, or in Redis when the Redis token store is configured, so they're shared across replicas. The `review_proposals` prompt walks a person through the pending ones, and the `trmm://proposals` resource updates when they change.
 
 ### Read-back after writes

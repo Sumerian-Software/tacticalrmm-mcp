@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using ModelContextProtocol.Server;
+using TacticalRmmMcp.Modules.AlertWorker;
 using TacticalRmmMcp.Modules.Authentication.Services;
 using TacticalRmmMcp.Modules.Mcp;
 using TacticalRmmMcp.Modules.Proposals;
@@ -159,6 +160,18 @@ public sealed class ProposalToolsTests : IAsyncDisposable {
 
         await Assert.ThrowsAsync<ToolInputException>(() => ApproveAsync(f, proposal.GetProperty("id").GetString()!, confirm,
             service: new ClientCredentialsOptions { ServiceClientId = "skill-runner" }));
+
+        Assert.Empty(confirm.Asked);
+        Assert.Equal(0, ServicePosts());
+    }
+
+    [Fact]
+    public async Task The_alert_worker_session_can_propose_but_not_approve() {
+        var f = await FixtureAsync(clientId: AlertWorkerOptions.ClientId);
+        var proposal = await CreateAsync(f);
+        var confirm = new Confirm(ElicitationOutcome.Confirmed);
+
+        await Assert.ThrowsAsync<ToolInputException>(() => ApproveAsync(f, proposal.GetProperty("id").GetString()!, confirm));
 
         Assert.Empty(confirm.Asked);
         Assert.Equal(0, ServicePosts());
