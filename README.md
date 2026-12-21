@@ -1,6 +1,6 @@
 # Tactical RMM MCP Server
 
-[![CI](https://github.com/redanthrax/tacticalrmm-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/redanthrax/tacticalrmm-mcp/actions/workflows/ci.yml)
+[![CI](https://github.com/Sumerian-Software/tacticalrmm-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Sumerian-Software/tacticalrmm-mcp/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 
 An [MCP](https://modelcontextprotocol.io/) server for [Tactical RMM](https://github.com/amidaware/tacticalrmm). It lets **Claude**, **ChatGPT**, **GitHub Copilot**, **Gemini** or any other MCP client work with your agents, checks, alerts, scripts and clients. Every call runs **as the signed-in Tactical RMM user**, through Tactical RMM's own **SSO** or a local sign-in.

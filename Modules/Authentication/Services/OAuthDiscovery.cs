@@ -57,7 +57,7 @@ internal static class OAuthDiscovery {
             bearer_methods_supported = new[] { "header" },
             resource_name = "Tactical RMM MCP",
             scopes_supported = new[] { "all" },
-            resource_documentation = "https://github.com/redanthrax/tacticalrmm-mcp",
+            resource_documentation = "https://github.com/Sumerian-Software/tacticalrmm-mcp",
             resource_signing_alg_values_supported = Array.Empty<string>()
         };
     }
