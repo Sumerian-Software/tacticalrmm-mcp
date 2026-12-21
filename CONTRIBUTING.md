@@ -14,7 +14,7 @@ Please read our [Code of Conduct](CODE_OF_CONDUCT.md) before participating.
 ### Build and test
 
 ```bash
-git clone https://github.com/redanthrax/tacticalrmm-mcp.git
+git clone https://github.com/Sumerian-Software/tacticalrmm-mcp.git
 cd tacticalrmm-mcp
 cp .env.example .env   # fill in TRMM_URL
 dotnet restore TacticalRmmMcp.csproj --locked-mode
@@ -117,7 +117,7 @@ See [SECURITY.md](SECURITY.md) for vulnerability reporting. Do not open public i
 
 ## Questions
 
-Open a [GitHub Discussion](https://github.com/redanthrax/tacticalrmm-mcp/discussions) or issue for questions that are not security-sensitive.
+Open a [GitHub Discussion](https://github.com/Sumerian-Software/tacticalrmm-mcp/discussions) or issue for questions that are not security-sensitive.
 
 ## Releases
 
