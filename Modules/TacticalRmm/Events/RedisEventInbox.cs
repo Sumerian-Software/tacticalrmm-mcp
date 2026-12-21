@@ -16,7 +16,7 @@ internal sealed class RedisEventInbox(IConnectionMultiplexer redis, EventInboxOp
 
     // Ids start with a sequence so events received in the same millisecond keep their order (equal scores sort by member).
     private const string AppendScript = """
-        if redis.call('EXISTS', KEYS[3]) == 1 then return -1 end
+        if redis.call('EXISTS', KEYS[3]) == 1 then return {'', -1} end
         local id = string.format('ev_%010x', redis.call('INCR', KEYS[4])) .. ARGV[7]
         redis.call('SET', KEYS[3], id, 'PX', ARGV[2])
         local fields = {'id', id}
@@ -35,7 +35,7 @@ internal sealed class RedisEventInbox(IConnectionMultiplexer redis, EventInboxOp
           redis.call('ZREM', KEYS[2], id)
           redis.call('DEL', ARGV[6] .. id)
         end
-        return #trimmed
+        return {id, #trimmed}
         """;
 
     private const string GuardScript = """
@@ -67,6 +67,7 @@ internal sealed class RedisEventInbox(IConnectionMultiplexer redis, EventInboxOp
         var added = 0;
         var deduped = 0;
         var trimmed = 0;
+        var ids = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var delivery in deliveries) {
             var now = clock.GetUtcNow();
             var entry = EventEntry.From("", delivery, now);
@@ -80,17 +81,19 @@ internal sealed class RedisEventInbox(IConnectionMultiplexer redis, EventInboxOp
                 Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(3))
             };
             args.AddRange(ToHash(entry).SelectMany(f => new[] { (RedisValue)f.Name, f.Value }));
-            var result = (long)await db.ScriptEvaluateAsync(AppendScript,
+            var result = (RedisResult[])(await db.ScriptEvaluateAsync(AppendScript,
                     [keys.All, keys.Open, keys.Dedupe(delivery.DedupeKey), keys.Sequence], [.. args])
-                .WaitAsync(cancellationToken).ConfigureAwait(false);
-            if (result < 0) {
+                .WaitAsync(cancellationToken).ConfigureAwait(false))!;
+            var removed = (long)result[1];
+            if (removed < 0) {
                 deduped++;
             } else {
                 added++;
-                trimmed += (int)result;
+                trimmed += (int)removed;
+                ids[delivery.DedupeKey] = (string)result[0]!;
             }
         }
-        return new EventAppendResult(added, deduped, trimmed);
+        return new EventAppendResult(added, deduped, trimmed) { EventIds = ids };
     }
 
     public async Task<EventPage> ListAsync(string tenant, EventQuery query, CancellationToken cancellationToken) {
