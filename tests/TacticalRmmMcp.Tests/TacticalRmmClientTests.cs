@@ -226,12 +226,13 @@ public sealed class TacticalRmmClientTests {
         await TacticalRmmMcpTools.TrmmUpdateAlert(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable, [7, 8], "resolve");
         await TacticalRmmMcpTools.TrmmUpdateAlert(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable, [7, 8], "unsnooze");
 
-        Assert.Equal(HttpMethod.Put, rec.Requests[0].Method);
-        Assert.Equal("/alerts/7/", rec.Requests[0].RequestUri!.AbsolutePath);
-        Assert.Equal("""{"type":"snooze","snooze_days":2}""", rec.Bodies[0]);
-        Assert.Equal("/alerts/bulk/", rec.Requests[1].RequestUri!.AbsolutePath);
-        Assert.Equal("""{"bulk_action":"resolve","alerts":[7,8]}""", rec.Bodies[1]);
-        Assert.Equal(["/alerts/7/", "/alerts/8/"], rec.Requests.Skip(2).Select(r => r.RequestUri!.AbsolutePath));
+        var writes = Writes(rec);
+        Assert.Equal(HttpMethod.Put, writes[0].Request.Method);
+        Assert.Equal("/alerts/7/", writes[0].Request.RequestUri!.AbsolutePath);
+        Assert.Equal("""{"type":"snooze","snooze_days":2}""", writes[0].Body);
+        Assert.Equal("/alerts/bulk/", writes[1].Request.RequestUri!.AbsolutePath);
+        Assert.Equal("""{"bulk_action":"resolve","alerts":[7,8]}""", writes[1].Body);
+        Assert.Equal(["/alerts/7/", "/alerts/8/"], writes.Skip(2).Select(w => w.Request.RequestUri!.AbsolutePath));
         await Assert.ThrowsAsync<ToolInputException>(() =>
             TacticalRmmMcpTools.TrmmUpdateAlert(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable, [7], "snooze"));
         await Assert.ThrowsAsync<ToolInputException>(() =>
@@ -299,6 +300,9 @@ public sealed class TacticalRmmClientTests {
         Assert.Single(rec.Requests, r => r.Method == HttpMethod.Post);
     }
 
+    private static List<(HttpRequestMessage Request, string? Body)> Writes(Recorder rec) =>
+        [.. rec.Requests.Zip(rec.Bodies).Where(x => x.First.Method != HttpMethod.Get)];
+
     private static ApiConfirmationTokens ActionTokens() =>
         new(Microsoft.AspNetCore.DataProtection.DataProtectionProvider.Create("TacticalRmmMcp.Tests"),
             new MemoryApiConfirmationReplayStore(TimeProvider.System), TimeProvider.System);
@@ -352,11 +356,12 @@ public sealed class TacticalRmmClientTests {
         await TacticalRmmMcpTools.TrmmSetMaintenanceMode(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable, false, site_id: 4);
         await TacticalRmmMcpTools.TrmmSetMaintenanceMode(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable, true, client_id: 2);
 
-        Assert.Equal((HttpMethod.Put, "/agents/AgentOneIdForTestsAbcdefghij1234/"), (rec.Requests[0].Method, rec.Requests[0].RequestUri!.AbsolutePath));
-        Assert.Equal("""{"maintenance_mode":true}""", rec.Bodies[0]);
-        Assert.Equal("/agents/maintenance/bulk/", rec.Requests[1].RequestUri!.AbsolutePath);
-        Assert.Equal("""{"type":"Site","id":4,"action":false}""", rec.Bodies[1]);
-        Assert.Equal("""{"type":"Client","id":2,"action":true}""", rec.Bodies[2]);
+        var writes = Writes(rec);
+        Assert.Equal((HttpMethod.Put, "/agents/AgentOneIdForTestsAbcdefghij1234/"), (writes[0].Request.Method, writes[0].Request.RequestUri!.AbsolutePath));
+        Assert.Equal("""{"maintenance_mode":true}""", writes[0].Body);
+        Assert.Equal("/agents/maintenance/bulk/", writes[1].Request.RequestUri!.AbsolutePath);
+        Assert.Equal("""{"type":"Site","id":4,"action":false}""", writes[1].Body);
+        Assert.Equal("""{"type":"Client","id":2,"action":true}""", writes[2].Body);
         await Assert.ThrowsAsync<ToolInputException>(() =>
             TacticalRmmMcpTools.TrmmSetMaintenanceMode(fixture.Factory, fixture.ContextAccessor, fixture.Config, Writable, true, agent_id: "a", site_id: 1));
     }

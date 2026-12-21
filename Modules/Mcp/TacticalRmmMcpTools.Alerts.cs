@@ -87,7 +87,8 @@ internal partial class TacticalRmmMcpTools {
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = true)]
-    [Description("Resolve, snooze or unsnooze one or more Tactical RMM alerts. Confirm with the user which alerts first.")]
+    [Description("Resolve, snooze or unsnooze one or more Tactical RMM alerts. Confirm with the user which alerts first. " +
+                 "read_back in the result lists any alerts that didn't change (up to 50 checked).")]
     public static async Task<string> TrmmUpdateAlert(
         TacticalRmmClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
@@ -131,7 +132,8 @@ internal partial class TacticalRmmMcpTools {
                 }
             }
             await client.InvalidateCacheAsync([TacticalRmmCacheTags.Alerts, .. ids.Select(TacticalRmmCacheTags.Alert)], cancellationToken).ConfigureAwait(false);
-            return ToJson(new { success = true, action = verb, ids, snooze_days = verb == "snooze" ? snooze_days : null });
+            var readBack = await WriteReadBack.AlertsAsync(client, ids, verb, cancellationToken).ConfigureAwait(false);
+            return ToJson(new { success = true, action = verb, ids, snooze_days = verb == "snooze" ? snooze_days : null, read_back = readBack });
         }, cancellationToken).ConfigureAwait(false);
     }
 

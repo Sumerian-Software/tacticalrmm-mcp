@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Version numbers match [
 
 ### Added
 - Prompts: `incident_handoff` (a handoff for the next technician on an agent or alert), `psa_ticket_note` (RMM findings written as a PSA ticket note, customer-safe or internal), `patch_compliance_review` (a client's or site's pending updates and reboots) and `document_fix` (a fix turned into a runbook entry and a script draft). Each follows its toolsets, and offers notes or update actions only when writes or the actions toolset allow them.
+- `trmm_set_maintenance_mode`, `trmm_update_alert` and `trmm_service_action` re-read what they changed and return `read_back`: how many targets were checked and applied, and which didn't end up in the requested state.
 
 ## [0.1.0-alpha.7] - 2026-12-21
 
