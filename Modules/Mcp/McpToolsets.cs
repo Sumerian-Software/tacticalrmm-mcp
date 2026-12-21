@@ -19,9 +19,10 @@ internal sealed class McpToolsets {
     internal const string Actions = "actions";
     internal const string Events = "events";
     internal const string Triggers = "triggers";
+    internal const string Proposals = "proposals";
 
     internal static readonly string[] Defaults = [Core, Api, Agents, Clients, Alerts, Scripts, Logs];
-    internal static readonly string[] OptIn = [Actions, Events, Triggers];
+    internal static readonly string[] OptIn = [Actions, Events, Triggers, Proposals];
     internal static readonly string[] All = [.. Defaults, .. OptIn];
 
     internal static readonly IReadOnlyDictionary<string, McpToolInfo> Tools = BuildTools();
@@ -152,6 +153,8 @@ internal sealed class McpToolsets {
         Add(Events, false, "events_list", "events_claim", "events_complete");
         Add(Triggers, false, "triggers_list");
         Add(Triggers, true, "trigger_fire");
+        Add(Proposals, false, "proposal_list", "proposal_create", "proposal_reject");
+        Add(Proposals, true, "proposal_approve");
         return tools;
     }
 }

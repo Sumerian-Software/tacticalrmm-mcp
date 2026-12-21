@@ -6,6 +6,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using TacticalRmmMcp.Modules.Common.Models;
+using TacticalRmmMcp.Modules.Proposals;
 using TacticalRmmMcp.Modules.TacticalRmm.Caching;
 using TacticalRmmMcp.Modules.TacticalRmm.Endpoints;
 using TacticalRmmMcp.Modules.TacticalRmm.Events;
@@ -23,12 +24,14 @@ namespace TacticalRmmMcp.Modules.Mcp;
 internal sealed class TacticalRmmMcpResources {
     internal const string EventsInboxUri = "trmm://events/inbox";
     internal const string TriggersRoutesUri = "trmm://triggers/routes";
+    internal const string ProposalsUri = "trmm://proposals";
     internal const string AgentTemplate = "trmm://agents/{agent_id}";
     internal const string ClientTemplate = "trmm://clients/{id}";
     internal const string AlertTemplate = "trmm://alerts/{id}";
 
     internal const string EventsInboxName = "events_inbox";
     internal const string TriggersRoutesName = "triggers_routes";
+    internal const string ProposalsName = "proposals";
     internal const string AgentName = "agent";
     internal const string ClientName = "client";
     internal const string AlertName = "alert";
@@ -37,6 +40,7 @@ internal sealed class TacticalRmmMcpResources {
         new Dictionary<string, string>(StringComparer.Ordinal) {
             [EventsInboxName] = McpToolsets.Events,
             [TriggersRoutesName] = McpToolsets.Triggers,
+            [ProposalsName] = McpToolsets.Proposals,
             [AgentName] = McpToolsets.Agents,
             [ClientName] = McpToolsets.Clients,
             [AlertName] = McpToolsets.Alerts
@@ -57,6 +61,7 @@ internal sealed class TacticalRmmMcpResources {
         return uri switch {
             EventsInboxUri => McpToolsets.Events,
             TriggersRoutesUri => McpToolsets.Triggers,
+            ProposalsUri => McpToolsets.Proposals,
             _ when uri.StartsWith("trmm://agents/", StringComparison.Ordinal) => McpToolsets.Agents,
             _ when uri.StartsWith("trmm://clients/", StringComparison.Ordinal) => McpToolsets.Clients,
             _ when uri.StartsWith("trmm://alerts/", StringComparison.Ordinal) => McpToolsets.Alerts,
@@ -89,6 +94,20 @@ internal sealed class TacticalRmmMcpResources {
     public static ResourceContents ReadTriggersRoutes(TriggerOptions options) {
         var json = TacticalRmmMcpTools.TrmmTriggersList(options);
         return Text(TriggersRoutesUri, "application/json", json);
+    }
+
+    [McpServerResource(UriTemplate = ProposalsUri, Name = ProposalsName, Title = "Tactical RMM Proposals", MimeType = "application/json")]
+    [Description("Pending proposals waiting for a person to approve or reject them, newest first.")]
+    public static async Task<ResourceContents> ReadProposals(
+        IProposalStore store,
+        TacticalRmmSettings config,
+        TacticalRmmClientFactory clientFactory,
+        IHttpContextAccessor? httpContextAccessor,
+        AppConfig appConfig,
+        CancellationToken cancellationToken) {
+        var json = await TacticalRmmMcpTools.TrmmProposalList(store, config, clientFactory, httpContextAccessor, appConfig, limit: 50,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return Text(ProposalsUri, "application/json", json);
     }
 
     [McpServerResource(UriTemplate = AgentTemplate, Name = AgentName, Title = "Tactical RMM Agent", MimeType = "application/json")]

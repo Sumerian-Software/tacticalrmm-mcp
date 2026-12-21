@@ -57,6 +57,14 @@ After you've fixed something you'll see again, use **`document_fix`** with the a
 
 The raw API toolset reaches the rest of Tactical RMM's API: ask "how do I list automation policies through the API?" and the assistant uses `trmm_api_search` to find the operation, `trmm_api_describe` for its parameters and whether this server's policy allows it, then `trmm_api_get` to read. Writes go through `trmm_api_invoke` under the server's write policy: risky writes need your confirmation like actions do, deletes are off by default, settings and remote execution count as admin, and credential and agent-only endpoints are blocked.
 
+## Approving later
+
+With the opt-in `proposals` toolset on (`MCP_TOOLSETS=default,proposals`), the assistant, or a runner overnight, can propose a write instead of doing it: "propose restarting Spooler on web-01, and say why". `trmm_proposal_create` validates it, runs nothing, and returns a code such as `TP-7K3QX2`.
+
+Later, from any client that can show a confirmation prompt, start from **`review_proposals`**. The assistant lists what's pending, checks that the agent's current state still supports each proposal, and recommends approve or reject. When you approve, your client asks you to confirm and the write runs once, as you; the result shows its read-back, and a note on the agent records who proposed and who approved it. Rejected proposals never run, and pending ones expire after a day.
+
+This works even where the `actions` toolset is off: the assistant can't run anything itself, but a person can approve exactly what it proposed.
+
 ## Automating with a runner
 
 To have alerts or a schedule kick off work in an external system (a ticket, a page, an automated triage), configure triggers (`TRMM_TRIGGERS_FILE`) and point them at a runner. [INTEROP-SPEC.md](INTEROP-SPEC.md) covers the deliveries, verifying their signatures, getting a headless token, and a runner lifecycle that stays within the write policy. From a chat, `trmm_triggers_list` shows the configured triggers and `trmm_trigger_fire` fires an on-demand one by hand.

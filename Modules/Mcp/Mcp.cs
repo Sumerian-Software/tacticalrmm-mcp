@@ -18,6 +18,7 @@ internal class McpModuleRegistrar : IModuleRegistrar {
         services.AddSingleton(McpToolsets.FromConfiguration(
             configuration, EventInboxOptions.ReceiverConfigured, TriggerOptions.IsConfigured));
         services.AddSingleton(McpToolLimits.FromConfiguration(configuration));
+        services.AddSingleton<IUserConfirmation, ElicitationUserConfirmation>();
         services.AddSingleton<McpResourceSubscriptionRegistry>();
         services.AddSingleton<IMcpResourceNotifier>(sp => sp.GetRequiredService<McpResourceSubscriptionRegistry>());
         var backend = configuration["TRMM_TOKEN_STORE_BACKEND"] ?? "file";

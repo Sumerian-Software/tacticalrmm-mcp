@@ -259,7 +259,7 @@ internal static class TokenExchangeEndpoint {
 
         var expiresAt = DateTimeOffset.UtcNow.Add(TokenLifetime.AccessTokenTtl).ToUnixTimeMilliseconds();
         var issued = await tokenStorage.CreateSessionAsync(
-            TacticalRmmCredential.ApiKey(options.TacticalRmmApiKey), "", expiresAt, options.ServiceClientId).ConfigureAwait(false);
+            TacticalRmmCredential.ApiKey(options.TacticalRmmApiKey), "", expiresAt, options.ServiceClientId, clientId: options.ServiceClientId).ConfigureAwait(false);
         var effectiveExpiresIn = AccessTokenExpiresIn;
 
         logger.LogInformation("client_credentials OK | mcp={Hint} expiresIn={Seconds}s",
