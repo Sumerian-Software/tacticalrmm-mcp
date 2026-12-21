@@ -168,7 +168,8 @@ internal partial class TacticalRmmMcpTools {
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
-    [Description("Start, stop or restart a Windows service on an agent. Without confirm=true and the confirmation_token from its preview it only previews.")]
+    [Description("Start, stop or restart a Windows service on an agent. Without confirm=true and the confirmation_token from its preview it only previews. " +
+                 "Once run, read_back gives the service's status afterwards.")]
     public static Task<string> TrmmServiceAction(
         TacticalRmmClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
@@ -192,7 +193,8 @@ internal partial class TacticalRmmMcpTools {
             throw new ToolInputException("action must be start, stop or restart");
         }
         return RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token, "POST",
-            $"/services/{id}/{Uri.EscapeDataString(name)}/", id, $"{verb} service {name} on agent {id}", new { sv_action = verb }, cancellationToken);
+            $"/services/{id}/{Uri.EscapeDataString(name)}/", id, $"{verb} service {name} on agent {id}", new { sv_action = verb }, cancellationToken,
+            readBack: (client, ct) => WriteReadBack.ServiceAsync(client, id, name, verb, ct));
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = true)]
@@ -269,7 +271,8 @@ internal partial class TacticalRmmMcpTools {
         string summary,
         object? body,
         CancellationToken cancellationToken,
-        TimeSpan? requestTimeout = null) {
+        TimeSpan? requestTimeout = null,
+        Func<TacticalRmmClient, CancellationToken, Task<System.Text.Json.Nodes.JsonObject>>? readBack = null) {
         if (policy.OperatorDenial(method, path.TrimEnd('/')) is { } denial) {
             throw new ToolInputException($"not allowed: {denial}");
         }
@@ -316,7 +319,11 @@ internal partial class TacticalRmmMcpTools {
             if (agentId is not null) {
                 await client.InvalidateCacheAsync([TacticalRmmCacheTags.Agent(agentId)], cancellationToken).ConfigureAwait(false);
             }
-            return RenderData(result, extra: new() { ["executed"] = true, ["action"] = target });
+            var extra = new System.Text.Json.Nodes.JsonObject { ["executed"] = true, ["action"] = target };
+            if (readBack is not null) {
+                extra["read_back"] = await readBack(client, cancellationToken).ConfigureAwait(false);
+            }
+            return RenderData(result, extra: extra);
         }, cancellationToken);
     }
 

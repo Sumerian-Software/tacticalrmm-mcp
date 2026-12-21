@@ -28,6 +28,10 @@ Tools in `actions` change real endpoints. Each one:
 - The token proves a preview was returned, not that a person saw it: without elicitation, `confirm` is still the model's word. Set `TRMM_REQUIRE_HUMAN_CONFIRMATION=true` to refuse actions unless the user confirms through elicitation, or put an approval step in front of the server.
 - Is refused when `TRMM_READ_ONLY=true` or when `TRMM_API_DENY` matches its endpoint, for example `TRMM_API_DENY=POST /agents/*/cmd`.
 
+### Read-back after writes
+
+`trmm_set_maintenance_mode`, `trmm_update_alert` and `trmm_service_action` re-read what they changed, bypassing the cache, and return a `read_back` object: `checked`, `applied`, `not_applied` and up to 20 `not_applied_items` (for example the agents still out of maintenance mode, or a service left `stop_pending`). Alert updates check at most 50 alerts and report the rest as `unchecked`. A read-back that fails is reported in `error` and doesn't fail the write, which already happened.
+
 Turn the toolset on only for deployments whose users should be able to run commands through an assistant. Tactical RMM's role permissions (Send command, Run scripts, Reboot, …) still apply on top.
 
 ## Raw API

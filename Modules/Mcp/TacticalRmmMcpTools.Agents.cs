@@ -306,7 +306,8 @@ internal partial class TacticalRmmMcpTools {
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = true)]
-    [Description("Turn maintenance mode on or off for one agent, or for every agent of a site or client. Agents in maintenance mode raise no alerts.")]
+    [Description("Turn maintenance mode on or off for one agent, or for every agent of a site or client. Agents in maintenance mode raise no alerts. " +
+                 "read_back in the result lists any agents that didn't change.")]
     public static Task<string> TrmmSetMaintenanceMode(
         TacticalRmmClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
@@ -325,6 +326,7 @@ internal partial class TacticalRmmMcpTools {
         }
         return WithClient(clientFactory, httpContextAccessor, appConfig, async client => {
             JsonElement result;
+            System.Text.Json.Nodes.JsonObject readBack;
             if (Blank(agent_id) is { } raw) {
                 var id = AgentId(raw);
                 if (await TypedWriteRefusalAsync(policy, server, "PUT", $"/agents/{id}/", ask: false, "", cancellationToken).ConfigureAwait(false) is { } refused) {
@@ -333,6 +335,7 @@ internal partial class TacticalRmmMcpTools {
                 result = await client.PutAsync<JsonElement>($"/agents/{id}/", new { maintenance_mode = enabled },
                     cancellationToken: cancellationToken).ConfigureAwait(false);
                 await client.InvalidateCacheAsync([TacticalRmmCacheTags.Agent(id), TacticalRmmCacheTags.Agents], cancellationToken).ConfigureAwait(false);
+                readBack = await WriteReadBack.MaintenanceModeAsync(client, enabled, id, null, null, cancellationToken).ConfigureAwait(false);
             } else {
                 var (type, targetId) = site_id is { } s ? ("Site", Positive(s, "site_id")) : ("Client", Positive(client_id!.Value, "client_id"));
                 var summary = $"turn maintenance mode {(enabled ? "on" : "off")} for every agent of {type.ToLowerInvariant()} {targetId.ToString(CultureInfo.InvariantCulture)}";
@@ -343,8 +346,9 @@ internal partial class TacticalRmmMcpTools {
                 result = await client.PostAsync<JsonElement>("/agents/maintenance/bulk/", new { type, id = targetId, action = enabled },
                     cancellationToken: cancellationToken).ConfigureAwait(false);
                 await client.InvalidateCacheAsync([TacticalRmmCacheTags.Resource(TacticalRmmCacheTags.AgentsArea)], cancellationToken).ConfigureAwait(false);
+                readBack = await WriteReadBack.MaintenanceModeAsync(client, enabled, null, site_id, client_id, cancellationToken).ConfigureAwait(false);
             }
-            return ToJson(new { success = true, maintenance_mode = enabled, message = Message(result) });
+            return ToJson(new { success = true, maintenance_mode = enabled, message = Message(result), read_back = readBack });
         }, cancellationToken);
     }
 
