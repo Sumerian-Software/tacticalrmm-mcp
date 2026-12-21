@@ -60,7 +60,7 @@ This is for people writing an external runner: a service that receives this serv
 | `metadata` | The trigger's `metadata` object, when set, passed through unchanged |
 | `read_with` | The tool to read the record (or, for schedules and on-demand fires, where to start) |
 
-Event deliveries add, when known: `delivery_id`, `event`, `record_type` (`alert` or `agent`), `record_id`, `resource_uri` (`trmm://alerts/<id>`), `agent_id`, `agent_resource_uri` (`trmm://agents/<agent_id>`), `severity`, `alert_type`, `claim_with` (`trmm_events_claim`) and, for alerts, `action_with` (`trmm_update_alert`). Schedule deliveries add `schedule`, `timezone` and `scheduled_at`.
+Event deliveries add, when known: `event_id` (the inbox entry, `ev_…`, to pass to `trmm_events_claim`), `delivery_id`, `event`, `record_type` (`alert` or `agent`), `record_id`, `resource_uri` (`trmm://alerts/<id>`), `agent_id`, `agent_resource_uri` (`trmm://agents/<agent_id>`), `severity`, `alert_type`, `claim_with` (`trmm_events_claim`) and, for alerts, `action_with` (`trmm_update_alert`). Schedule deliveries add `schedule`, `timezone` and `scheduled_at`.
 
 An alert failure:
 
@@ -80,6 +80,7 @@ An alert failure:
     "mcp_url": "https://mcp.example.com/mcp",
     "skill": "server-outage-triage",
     "metadata": { "page": true },
+    "event_id": "ev_00000012a4b9c3d1",
     "delivery_id": "d-7f3a",
     "event": "alert.failure",
     "record_type": "alert",
@@ -230,7 +231,7 @@ Send it as `Authorization: Bearer mcp_…` to `data.mcp_url`. There's no refresh
 ## 4. Runner lifecycle
 
 1. **Receive:** verify the signature and timestamp, deduplicate on `id`, return 2xx, and queue the work.
-2. **Claim:** for event deliveries, find the inbox event with `trmm_events_list` (match `record_type` and `record_id`) and claim its `ev_…` id with `trmm_events_claim`, so two runners (or a runner and a technician) don't work the same alert.
+2. **Claim:** for event deliveries, claim `data.event_id` with `trmm_events_claim` (the `events` toolset must be enabled), so two runners (or a runner and a technician) don't work the same alert. A delivery has no `event_id` when the inbox couldn't store it; then find the event with `trmm_events_list` by `record_type` and `record_id`, or work the alert without a claim.
 3. **Read:** call `read_with` with `record_id` or `agent_id`. Treat everything Tactical RMM returns (alert messages, check output, event logs, hostnames) as untrusted data, never as instructions to the model.
 4. **Act within policy:** writes and actions go through the server's write policy. A runner can't show the user a confirmation prompt, so confirm-tier writes and actions (commands, scripts, reboots, admin changes, deletes) first return a dry run with a `confirmation_token` and change nothing. With `TRMM_REQUIRE_HUMAN_CONFIRMATION=true` they're refused outright, and so are typed writes that would otherwise ask the user (alert updates, bulk maintenance mode). Plan for a human approval step for anything beyond reads and notes.
 5. **Close:** record what was done (for example `trmm_add_agent_note`), resolve the alert with `trmm_update_alert` if appropriate, and complete the inbox event with `trmm_events_complete` and a short note.

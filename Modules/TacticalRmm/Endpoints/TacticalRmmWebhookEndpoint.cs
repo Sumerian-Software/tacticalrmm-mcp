@@ -69,31 +69,34 @@ internal static class TacticalRmmWebhookEndpoint {
         logger.LogInformation("Tactical RMM webhook | records={Records} tenantWide={TenantWide}",
             records.Count == 0 ? "none" : string.Join(",", records), tenantWide);
         var deliveries = EventInboxDeliveries.Parse(body);
+        IReadOnlyDictionary<string, string>? eventIds = null;
         if (toolsets.EnabledToolsets.Contains(McpToolsets.Events) || triggerOptions.Enabled) {
-            await AppendToInboxAsync(inbox, metrics, logger, tenant, deliveries, http.RequestAborted).ConfigureAwait(false);
+            eventIds = await AppendToInboxAsync(inbox, metrics, logger, tenant, deliveries, http.RequestAborted).ConfigureAwait(false);
         }
         await NotifyResourcesAsync(resourceNotifier, deliveries, toolsets, http.RequestAborted).ConfigureAwait(false);
-        await triggerRouter.RouteAsync(tenant, deliveries, http.RequestAborted).ConfigureAwait(false);
+        await triggerRouter.RouteAsync(tenant, deliveries, eventIds, http.RequestAborted).ConfigureAwait(false);
         return Results.NoContent();
     }
 
-    internal static Task AppendToInboxAsync(
+    internal static Task<IReadOnlyDictionary<string, string>> AppendToInboxAsync(
         IEventInbox inbox, EventInboxMetrics metrics, ILogger logger, string tenant, byte[] body, CancellationToken cancellationToken) =>
         AppendToInboxAsync(inbox, metrics, logger, tenant, EventInboxDeliveries.Parse(body), cancellationToken);
 
-    private static async Task AppendToInboxAsync(
+    private static async Task<IReadOnlyDictionary<string, string>> AppendToInboxAsync(
         IEventInbox inbox, EventInboxMetrics metrics, ILogger logger, string tenant, List<InboxDelivery> deliveries,
         CancellationToken cancellationToken) {
         if (deliveries.Count == 0) {
-            return;
+            return new Dictionary<string, string>(StringComparer.Ordinal);
         }
         try {
             var result = await inbox.AppendAsync(tenant, deliveries, cancellationToken).ConfigureAwait(false);
             metrics.Record(result);
             logger.EventsAppended(result.Added, result.Deduped, result.Trimmed);
+            return result.EventIds;
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             metrics.Failure();
             logger.EventAppendFailed(ex.GetType().Name);
+            return new Dictionary<string, string>(StringComparer.Ordinal);
         }
     }
 

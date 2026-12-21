@@ -122,7 +122,7 @@ public sealed class TriggerRouterTests : IDisposable {
         using var scheduler = new TriggerSchedulerService(appConfig, settings, options, dedupe, dispatcher, metrics, clock, NullLogger<TriggerSchedulerService>.Instance);
 
         var delivery = new InboxDelivery("id:d1", "d1", "alert.failure", "alert", 42, "agent1", "error", "check", clock.GetUtcNow());
-        Assert.Equal(0, await router.RouteAsync("api.example.com", [delivery], CancellationToken.None));
+        Assert.Equal(0, await router.RouteAsync("api.example.com", [delivery], null, CancellationToken.None));
         Assert.Equal(0, await scheduler.EvaluateTickAsync(clock.GetUtcNow(), CancellationToken.None));
 
         var list = JsonElement.Parse(TacticalRmmMcpTools.TrmmTriggersList(options, clock));
@@ -274,6 +274,50 @@ public sealed class TriggerRouterTests : IDisposable {
     }
 
     [Fact]
+    public async Task Routed_deliveries_carry_the_inbox_event_id_when_there_is_one() {
+        var clock = new ManualTimeProvider(new DateTimeOffset(2026, 12, 14, 16, 0, 0, TimeSpan.Zero));
+        var sent = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var stub = new StubHttpHandler {
+            Responder = req => {
+                sent.Enqueue(req.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }
+        };
+        var trigger = new TriggerDefinition {
+            Name = "alerts",
+            Kind = TriggerKind.Event,
+            Events = new HashSet<string>(["alert.failure"], StringComparer.Ordinal),
+            TargetUrl = new Uri("https://runner.example.com/events")
+        };
+        var options = new TriggerOptions { Enabled = true, Triggers = [trigger] };
+        var appConfig = new AppConfig {
+            AuthBaseUrl = "https://mcp.example.com",
+            PublicBaseUrl = "https://mcp.example.com",
+            TacticalRmm = new TacticalRmmSettings { Url = "https://api.example.com" }
+        };
+        var metrics = new TriggerMetrics();
+        using var dispatcher = new TriggerDispatcher(options, new SingleHttpClientFactory(new HttpClient(stub)), metrics, clock, NullLogger<TriggerDispatcher>.Instance);
+        var router = new TriggerEventRouter(appConfig, options, dispatcher, new MemoryTriggerDedupeStore(clock), metrics, clock, NullLogger<TriggerEventRouter>.Instance);
+        var inInbox = new InboxDelivery("id:d1", "d1", "alert.failure", "alert", 42, "agent1", "error", "check", clock.GetUtcNow());
+        var notInInbox = new InboxDelivery("id:d2", "d2", "alert.failure", "alert", 43, "agent1", "error", "check", clock.GetUtcNow());
+
+        await dispatcher.StartAsync(CancellationToken.None);
+        try {
+            Assert.Equal(2, await router.RouteAsync("api.example.com", [inInbox, notInInbox],
+                new Dictionary<string, string> { ["id:d1"] = "ev_0123456789abcdef" }, CancellationToken.None));
+            for (var i = 0; i < 100 && sent.Count < 2; i++) {
+                await Task.Delay(20);
+            }
+        } finally {
+            await dispatcher.StopAsync(CancellationToken.None);
+        }
+
+        var data = sent.Select(b => JsonElement.Parse(b).GetProperty("data")).ToDictionary(d => d.GetProperty("record_id").GetInt32());
+        Assert.Equal("ev_0123456789abcdef", data[42].GetProperty("event_id").GetString());
+        Assert.False(data[43].TryGetProperty("event_id", out _));
+    }
+
+    [Fact]
     public async Task Event_router_matches_alert_conditions_and_deduplicates_deliveries() {
         var clock = new ManualTimeProvider(new DateTimeOffset(2026, 12, 14, 16, 0, 0, TimeSpan.Zero));
         string? sent = null;
@@ -315,8 +359,8 @@ public sealed class TriggerRouterTests : IDisposable {
             Delivery("d3", "alert.resolved", "error", "agent1"),
             Delivery("d4", "alert.failure", "error", "noisy"),
             Delivery("d5", "alert.failure", null, "agent1")
-        ], CancellationToken.None));
-        Assert.Equal(0, await router.RouteAsync("api.example.com", [matching], CancellationToken.None));
+        ], null, CancellationToken.None));
+        Assert.Equal(0, await router.RouteAsync("api.example.com", [matching], null, CancellationToken.None));
         Assert.Equal(1, metrics.Matched);
 
         var (_, body) = TriggerCloudEvent.BuildForEvent(appConfig, "api.example.com", trigger, matching, clock.GetUtcNow());

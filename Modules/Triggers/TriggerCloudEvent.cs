@@ -31,7 +31,8 @@ internal static class TriggerCloudEvent {
         TriggerDefinition trigger,
         InboxDelivery delivery,
         DateTimeOffset now,
-        bool manual = false) {
+        bool manual = false,
+        string? eventId = null) {
         var id = NewId();
         var recordType = delivery.RecordType;
         var eventName = delivery.Event is { } e && e.StartsWith(recordType + ".", StringComparison.Ordinal) ? e[(recordType.Length + 1)..] : delivery.Event;
@@ -71,6 +72,9 @@ internal static class TriggerCloudEvent {
         }
         if (ReadWithFor(recordType) is { } readWith) {
             data["read_with"] = readWith;
+        }
+        if (eventId is not null) {
+            data["event_id"] = eventId;
         }
         data["claim_with"] = "trmm_events_claim";
         if (recordType == "alert") {

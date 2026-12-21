@@ -20,6 +20,7 @@ internal sealed class MemoryEventInbox(EventInboxOptions options, TimeProvider c
             ForgetExpiredDeliveries(inbox, now);
             var added = 0;
             var deduped = 0;
+            var ids = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var delivery in deliveries) {
                 if (!inbox.Seen.TryAdd(delivery.DedupeKey, now + EventInboxOptions.DedupeWindow)) {
                     deduped++;
@@ -32,9 +33,10 @@ internal sealed class MemoryEventInbox(EventInboxOptions options, TimeProvider c
                 var entry = EventEntry.From(EventIds.New(), delivery, now);
                 inbox.Entries[entry.Id] = entry;
                 inbox.Order.Add(entry.Id);
+                ids[delivery.DedupeKey] = entry.Id;
                 added++;
             }
-            return Task.FromResult(new EventAppendResult(added, deduped, Trim(inbox, now)));
+            return Task.FromResult(new EventAppendResult(added, deduped, Trim(inbox, now)) { EventIds = ids });
         }
     }
 

@@ -17,7 +17,8 @@ internal sealed class TriggerEventRouter(
     ILogger<TriggerEventRouter> logger) {
     private static readonly TimeSpan DeliveryDedupeTtl = EventInboxOptions.DedupeWindow;
 
-    internal async Task<int> RouteAsync(string tenant, IReadOnlyList<InboxDelivery> deliveries, CancellationToken cancellationToken) {
+    internal async Task<int> RouteAsync(
+        string tenant, IReadOnlyList<InboxDelivery> deliveries, IReadOnlyDictionary<string, string>? eventIds, CancellationToken cancellationToken) {
         if (!options.HasEnabledEvents || deliveries.Count == 0) {
             return 0;
         }
@@ -40,7 +41,8 @@ internal sealed class TriggerEventRouter(
                     }
 
                     var (cloudEventId, jsonBody) = TriggerCloudEvent.BuildForEvent(
-                        appConfig, tenant, trigger, delivery, clock.GetUtcNow());
+                        appConfig, tenant, trigger, delivery, clock.GetUtcNow(),
+                        eventId: eventIds is not null && eventIds.TryGetValue(delivery.DedupeKey, out var eventId) ? eventId : null);
                     metrics.RecordMatched();
                     dispatcher.Enqueue(new TriggerDispatchJob(trigger, cloudEventId, jsonBody));
                     matched++;

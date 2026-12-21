@@ -62,7 +62,7 @@ public sealed class RedisEventInboxTests : IAsyncLifetime {
 
         var retry = await EventInboxContract.AppendAsync(Inbox(_otherReplica), EventInboxContract.Delivery("cross-1"));
 
-        Assert.Equal(new EventAppendResult(0, 1, 0), retry);
+        Assert.Equal((0, 1, 0), (retry.Added, retry.Deduped, retry.Trimmed));
     }
 
     [RedisFact]

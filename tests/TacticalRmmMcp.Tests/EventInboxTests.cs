@@ -83,10 +83,15 @@ internal static class EventInboxContract {
         await AppendAsync(inbox, noId);
         var noIdRetry = await AppendAsync(inbox, noId);
 
-        Assert.Equal(new EventAppendResult(1, 0, 0), first);
-        Assert.Equal(new EventAppendResult(0, 1, 0), retry);
+        Assert.Equal((1, 0, 0), (first.Added, first.Deduped, first.Trimmed));
+        Assert.Equal((0, 1, 0), (retry.Added, retry.Deduped, retry.Trimmed));
         Assert.Equal(1, noIdRetry.Deduped);
-        Assert.Equal(2, (await ListAsync(inbox)).Count);
+        var listed = await ListAsync(inbox);
+        Assert.Equal(2, listed.Count);
+        var added = Assert.Single(first.EventIds.Values);
+        Assert.True(EventIds.IsValid(added));
+        Assert.Contains(listed, e => e.Id == added && e.DeliveryId == "retry-1");
+        Assert.Empty(retry.EventIds);
     }
 
     internal static async Task Trims_to_retention_and_max(IEventInbox inbox, ManualTimeProvider clock) {

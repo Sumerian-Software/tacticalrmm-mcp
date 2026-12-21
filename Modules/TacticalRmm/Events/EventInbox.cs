@@ -67,7 +67,10 @@ internal sealed record EventQuery(
 
 internal sealed record EventPage(IReadOnlyList<EventEntry> Entries, bool MoreAvailable);
 
-internal sealed record EventAppendResult(int Added, int Deduped, int Trimmed);
+internal sealed record EventAppendResult(int Added, int Deduped, int Trimmed) {
+    /// <summary>The id of each entry this append added, by its delivery's dedupe key.</summary>
+    public IReadOnlyDictionary<string, string> EventIds { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+}
 
 internal enum EventChangeOutcome {
     Done,
