@@ -34,6 +34,7 @@ public sealed partial class OAuthFlowTests : IAsyncLifetime {
     private readonly ManualTimeProvider _clock = new();
     private string? _redirectError;
     private bool _totpSetUp = true;
+    private Exception? _unreachable;
     private bool _throttle;
     private int _knoxIssued;
     private WebApplication? _app;
@@ -112,6 +113,9 @@ public sealed partial class OAuthFlowTests : IAsyncLifetime {
         request.Headers.TryGetValues(name, out var values) ? values.FirstOrDefault() : null;
 
     private HttpResponseMessage RespondAsTacticalRmm(HttpRequestMessage request) {
+        if (_unreachable is { } failure) {
+            throw failure;
+        }
         var body = request.Content?.ReadAsStringAsync().GetAwaiter().GetResult();
         _trmmRequests.Add((request, body));
         var path = request.RequestUri!.AbsolutePath;
@@ -579,6 +583,27 @@ public sealed partial class OAuthFlowTests : IAsyncLifetime {
         using var throttled = await LocalAsync(state, "right", "123456");
         Assert.Contains("throttling", await throttled.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(0, _knoxIssued);
+    }
+
+    [Theory]
+    [InlineData("timeout")]
+    [InlineData("refused")]
+    public async Task Local_sign_in_says_when_TacticalRmm_does_not_answer_and_does_not_count_it_as_a_failure(string failure) {
+        var state = await AuthorizeAsync(await RegisterClientAsync(), Pkce().Challenge);
+        _unreachable = failure == "timeout"
+            ? new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.", new TimeoutException())
+            : new HttpRequestException("Connection refused");
+
+        for (var i = 0; i <= LocalSignInThrottle.MaxFailures; i++) {
+            using var page = await LocalAsync(state, "right", "123456");
+            Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+            Assert.Contains("didn't answer", WebUtility.HtmlDecode(await page.Content.ReadAsStringAsync()), StringComparison.Ordinal);
+        }
+
+        _unreachable = null;
+        using var ok = await LocalAsync(state, "right", "123456");
+        Assert.Equal(HttpStatusCode.Redirect, ok.StatusCode);
+        Assert.Equal(1, _knoxIssued);
     }
 
     [Fact]
