@@ -94,7 +94,7 @@ internal sealed class TacticalRmmSignIn {
         };
         AddBrowserHeaders(request, (_settings.CsrfCookieName, csrf));
 
-        using var response = await Client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
         var location = response.Headers.Location;
         if (response.StatusCode is not (HttpStatusCode.Found or HttpStatusCode.SeeOther) || location is null) {
             _logger.LogWarning("SSO redirect rejected by Tactical RMM | status={Status}", (int)response.StatusCode);
@@ -123,7 +123,7 @@ internal sealed class TacticalRmmSignIn {
         AddBrowserHeaders(request, (_settings.SessionCookieName, sessionId), (_settings.CsrfCookieName, csrfToken));
         request.Headers.Add("X-CSRFToken", csrfToken);
 
-        using var response = await Client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) {
             _logger.LogWarning("SSO token exchange rejected by Tactical RMM | status={Status}", (int)response.StatusCode);
@@ -184,15 +184,24 @@ internal sealed class TacticalRmmSignIn {
             TacticalRmmCredential.Apply(request, credential);
             using var response = await Client.SendAsync(request, cancellationToken).ConfigureAwait(false);
             _logger.LogDebug("Tactical RMM logout | status={Status}", (int)response.StatusCode);
-        } catch (HttpRequestException ex) {
+        } catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested)) {
             _logger.LogWarning("Tactical RMM logout failed | error={Error}", ex.GetType().Name);
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
+        try {
+            return await Client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        } catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested)) {
+            _logger.LogWarning("Tactical RMM didn't answer during sign-in | path={Path} error={Error}", request.RequestUri?.AbsolutePath, ex.GetType().Name);
+            throw new TacticalRmmSignInException("Tactical RMM didn't answer. Check that it's running and reachable, then try again.", "unreachable");
         }
     }
 
     private async Task<(IReadOnlyList<SsoProvider> Providers, string? Csrf)> ReadConfigAsync(CancellationToken cancellationToken) {
         using var request = new HttpRequestMessage(HttpMethod.Get, Api(ConfigPath));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        using var response = await Client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound) {
             throw new TacticalRmmSignInException("This Tactical RMM server does not serve SSO (TRMM_DISABLE_SSO is set).", "sso_unavailable");
         }
@@ -221,7 +230,7 @@ internal sealed class TacticalRmmSignIn {
             Content = JsonContent.Create(body)
         };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        using var response = await Client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
         var text = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         JsonDocument doc;
         try {

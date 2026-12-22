@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/Sumerian-Software/tacticalrmm-mcp/releases) and GitHub Container Registry semver tags (`ghcr.io/sumerian-software/tacticalrmm-mcp:<version>`). Releases up to 0.1.0-alpha.6 are also on Docker Hub as `redanthrax/tacticalrmm-mcp:<version>`.
 
+## [Unreleased]
+
+### Fixed
+- Signing in when Tactical RMM doesn't answer (timeout or refused connection) showed a bare HTTP 500. The sign-in page now says Tactical RMM didn't answer, and those attempts don't count toward the username lockout. SSO start and provider listing handle timeouts the same way.
+
 ## [0.1.0-alpha.9] - 2026-12-21
 
 ### Added
