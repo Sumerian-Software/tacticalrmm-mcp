@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/Sumerian-Software/tacticalrmm-mcp/releases) and GitHub Container Registry semver tags (`ghcr.io/sumerian-software/tacticalrmm-mcp:<version>`). Releases up to 0.1.0-alpha.6 are also on Docker Hub as `redanthrax/tacticalrmm-mcp:<version>`.
 
-## [Unreleased]
+## [0.1.0-alpha.10] - 2026-12-23
 
 ### Changed
 - The sign-in, consent, error and desktop status pages follow the Sumerian Software styleguide, in light and dark. Their stylesheets and font are served from `/signin/assets/`.
