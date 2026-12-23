@@ -123,6 +123,6 @@ Open a [GitHub Discussion](https://github.com/Sumerian-Software/tacticalrmm-mcp/
 
 ## Releases
 
-1. On `dev`, move the `## [Unreleased]` entries in `CHANGELOG.md` under a new `## [x.y.z] - YYYY-MM-DD` heading, and set `version` and `appVersion` in `helm/tacticalrmm-mcp/Chart.yaml` to `x.y.z`. CI fails if these three disagree.
-2. Open a pull request from `dev` into `master`. After it merges, tag `master`: `git tag -a vx.y.z -m "..." && git push origin vx.y.z`.
+1. In a pull request into `dev`, move the `## [Unreleased]` entries in `CHANGELOG.md` under a new `## [x.y.z] - YYYY-MM-DD` heading, and set `version` and `appVersion` in `helm/tacticalrmm-mcp/Chart.yaml` to `x.y.z`. CI fails if these three disagree.
+2. Open a pull request from `dev` into `master` and merge it with "Create a merge commit", the only method `master` allows. Then tag `master`: `git tag -a vx.y.z -m "..." && git push origin vx.y.z`.
 3. Approve the `release` environment deployment. The workflow checks the tag against the CHANGELOG and chart, publishes the signed image, and creates the GitHub release from the CHANGELOG section.
