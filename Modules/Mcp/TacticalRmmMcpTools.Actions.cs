@@ -99,7 +99,7 @@ internal partial class TacticalRmmMcpTools {
         return new WritePlan("POST", $"/agents/{id}/runscript/", id,
             $"run script {script.ToString(CultureInfo.InvariantCulture)} as {(run_as_user ? "the logged-in user" : "SYSTEM/root")} on agent {id}"
                 + (args is { Length: > 0 } ? $" with args {string.Join(' ', args)}" : "")
-                + (env_vars is { Length: > 0 } ? $" and environment variables {string.Join(", ", env_vars.Select(v => v.Split('=', 2)[0]))}" : "")) {
+                + (env_vars is { Length: > 0 } ? $" and environment variables {string.Join(", ", env_vars)}" : "")) {
             Body = new {
                 script,
                 output = "wait",
@@ -328,6 +328,7 @@ internal partial class TacticalRmmMcpTools {
                     confirmation_token = tokenRun ? issued.Token : null,
                     expires_at = tokenRun ? issued.ExpiresAt.ToString("O", CultureInfo.InvariantCulture) : null,
                     next_step = outcome == ElicitationOutcome.Declined ? "The user declined. Nothing ran."
+                        : outcome == ElicitationOutcome.Failed ? PromptFailed
                         : policy.Options.RequireHumanConfirmation || tokens is null ? NoHumanConfirmation
                         : redeemed is { } failed ? $"{TokenProblem(failed)} {ConfirmHint}"
                         : ConfirmHint

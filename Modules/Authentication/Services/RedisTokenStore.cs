@@ -158,7 +158,8 @@ internal sealed class RedisTokenStore : ITokenStore {
             tran.AddCondition(Condition.StringEqual(SessionKey(sessionId), raw));
             var ops = new List<Task> {
                 tran.KeyDeleteAsync(RefreshKey(hash)),
-                tran.StringSetAsync(RotatedRefreshKey(hash), sessionId, SessionTtl(rotated, now))
+                tran.StringSetAsync(RotatedRefreshKey(hash), sessionId,
+                    TimeSpan.FromMilliseconds(Math.Max(SessionValidity.SessionEndsAt(rotated) - now, 1000)))
             };
             if (current.AccessTokenHash is { } oldAccessHash) {
                 ops.Add(tran.KeyDeleteAsync(AccessKey(oldAccessHash)));

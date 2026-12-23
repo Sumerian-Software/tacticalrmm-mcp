@@ -50,10 +50,8 @@ jobs:
           push: false
           load: true
           tags: tacticalrmm-mcp:release-scan
-          cache-from: type=gha
           # Rebuild the runtime stage so apk upgrade picks up Alpine security fixes.
           no-cache-filters: runtime
-          cache-to: type=gha,mode=max
 
       - name: Build arm64 image for scan
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -63,10 +61,8 @@ jobs:
           push: false
           load: true
           tags: tacticalrmm-mcp:release-scan-arm64
-          cache-from: type=gha
           # Rebuild the runtime stage so apk upgrade picks up Alpine security fixes.
           no-cache-filters: runtime
-          cache-to: type=gha,mode=max
 
       - name: Trivy image scan
         id: trivy
@@ -151,10 +147,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             VERSION=${{ steps.meta.outputs.version }}
-          cache-from: type=gha
           # Rebuild the runtime stage so apk upgrade picks up Alpine security fixes.
           no-cache-filters: runtime
-          cache-to: type=gha,mode=max
           provenance: mode=max
           sbom: true
 

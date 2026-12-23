@@ -2,6 +2,28 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/Sumerian-Software/tacticalrmm-mcp/releases) and GitHub Container Registry semver tags (`ghcr.io/sumerian-software/tacticalrmm-mcp:<version>`). Releases up to 0.1.0-alpha.6 are also on Docker Hub as `redanthrax/tacticalrmm-mcp:<version>`.
 
+## [0.1.0-alpha.11] - 2026-12-23
+
+### Added
+- The tool list leaves out tools the user's Tactical RMM role doesn't allow (`MCP_HIDE_DENIED_TOOLS`, on by default), and tools that write when the server is read-only.
+
+### Security
+- Raw API: registry changes, report templates and runs, URL action runs, and file rename and extract are `admin`; agent edits need confirmation; paths with empty segments are refused; read-only mode refuses GETs that change something.
+- The agent resource accepts agent ids only.
+- Key store values in the audit log, and values whose sibling name looks secret, are redacted.
+- Confirmation prompts show the query string, the whole body and which fields are hidden, and script environment variable values. A body too long to show is refused, and a prompt that fails stops the write.
+- `/token`, `/register` and the sign-in endpoints accept at most 64 KB, and a slow `/token` body no longer holds a thread. `/register` takes at most 10 redirect URIs.
+- Clients that a user has signed in through are no longer evicted to make room for new registrations.
+- `TRUSTED_PROXY_CIDRS` accepts plain IP addresses and stops startup on an entry it can't read. `docker-compose.yml` passes it through.
+- Redis: replaying a rotated refresh token revokes the session for the session's whole lifetime.
+- The desktop sign-in listener checks the Host header when `HTTP_BIND_ALL=1` too.
+- Resource contents are marked as private to the user, so MCP clients and proxies don't share cached copies.
+- Release images are built without the shared CI cache.
+
+### Fixed
+- SSO sign-in through a path on the API host (`TRMM_SSO_BASE_URL=https://api.example.com/mcp-sso`) failed at the confirmation page.
+- A Tactical RMM server error during local sign-in no longer counts as a failed password.
+
 ## [0.1.0-alpha.10] - 2026-12-23
 
 ### Changed

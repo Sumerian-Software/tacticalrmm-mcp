@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TacticalRmmMcp.Modules.Authentication.Services;
 using TacticalRmmMcp.Modules.Common.Models;
 using TacticalRmmMcp.Modules.Hosting;
+using TacticalRmmMcp.Modules.Mcp;
 using TacticalRmmMcp.Tests.TestDoubles;
 using Xunit;
 
@@ -22,6 +23,7 @@ public sealed class McpToolsetHostTests : IAsyncLifetime {
     private readonly List<HttpRequestMessage> _trmmRequests = [];
     private readonly List<string?> _trmmBodies = [];
     private readonly bool _priorFallback = TokenStoreRuntime.DisableDefaultFallback;
+    private Func<HttpRequestMessage, HttpResponseMessage?>? _roleAnswer;
     private WebApplication? _app;
     private HttpClient _client = null!;
     private string _bearer = "";
@@ -35,7 +37,7 @@ public sealed class McpToolsetHostTests : IAsyncLifetime {
         SetEnv("MCP_ALLOW_OPEN_DCR", "1");
         SetEnv("MCP_DCR_INITIAL_ACCESS_TOKEN", null);
         SetEnv("MCP_DCR_ALLOWED_REDIRECT_URIS", "https://client.example/callback");
-        foreach (var name in new[] { "MCP_TOOLSETS", "MCP_ENABLED_TOOLS", "TRMM_READ_ONLY" }) {
+        foreach (var name in new[] { "MCP_TOOLSETS", "MCP_ENABLED_TOOLS", "TRMM_READ_ONLY", "MCP_HIDE_DENIED_TOOLS" }) {
             SetEnv(name, null);
         }
         foreach (var (name, value) in env) {
@@ -44,7 +46,12 @@ public sealed class McpToolsetHostTests : IAsyncLifetime {
 
         var trmm = new StubHttpHandler {
             Responder = request => {
-                _trmmRequests.Add(request);
+                lock (_trmmRequests) {
+                    _trmmRequests.Add(request);
+                }
+                if (_roleAnswer?.Invoke(request) is { } answer) {
+                    return answer;
+                }
                 _trmmBodies.Add(request.Content?.ReadAsStringAsync().GetAwaiter().GetResult());
                 var body = request.RequestUri!.AbsolutePath == "/agents/"
                     ? """[{"agent_id":"a1","hostname":"web-01","status":"online"},{"agent_id":"a2","hostname":"db-01","status":"offline"}]"""
@@ -274,6 +281,69 @@ public sealed class McpToolsetHostTests : IAsyncLifetime {
         var request = Assert.Single(_trmmRequests);
         Assert.Equal("/agents/", request.RequestUri!.AbsolutePath);
         Assert.Equal("?client=3", request.RequestUri.Query);
+    }
+
+    private static HttpResponseMessage Forbidden(string body = """{"detail":"You do not have permission to perform this action."}""") =>
+        new(HttpStatusCode.Forbidden) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+
+    private static bool IsProbe(HttpRequestMessage request) =>
+        McpRolePermissions.Probes.Values.Contains(new PermissionProbe(request.Method.Method, request.RequestUri!.AbsolutePath));
+
+    [Fact]
+    public async Task Tools_the_role_does_not_allow_are_not_listed_and_the_answer_is_remembered() {
+        _roleAnswer = r => r.RequestUri!.AbsolutePath.EndsWith("/cmd/", StringComparison.Ordinal)
+            || r.RequestUri.AbsolutePath == "/alerts/bulk/" ? Forbidden() : new HttpResponseMessage(HttpStatusCode.NotFound);
+        await StartAsync(("MCP_TOOLSETS", "all"));
+
+        var result = await McpAsync("tools/list");
+        var again = await ToolsAsync();
+
+        var names = result.GetProperty("tools").EnumerateArray().Select(t => t.GetProperty("name").GetString()!).ToList();
+        Assert.Equal(["trmm_run_command", "trmm_update_alert"], McpToolsets.Tools.Keys.Except(names).Order(StringComparer.Ordinal));
+        Assert.Equal("private", result.GetProperty("cacheScope").GetString());
+        Assert.Equal(names.Order(StringComparer.Ordinal), again.Keys.Order(StringComparer.Ordinal));
+        Assert.All(_trmmRequests, r => Assert.True(IsProbe(r)));
+        Assert.Equal(McpRolePermissions.Probes.Values.Distinct().Count(), _trmmRequests.Count);
+    }
+
+    [Theory]
+    [InlineData("proxy")]
+    [InlineData("error")]
+    [InlineData("unreachable")]
+    public async Task Tools_stay_listed_when_the_role_check_gets_no_clear_answer(string failure) {
+        _roleAnswer = _ => failure switch {
+            "proxy" => Forbidden("<html>403 Forbidden</html>"),
+            "error" => new HttpResponseMessage(HttpStatusCode.BadGateway),
+            _ => throw new HttpRequestException("refused")
+        };
+        await StartAsync(("MCP_TOOLSETS", "all"));
+
+        Assert.Equal(McpToolsets.Tools.Count, (await ToolsAsync()).Count);
+    }
+
+    [Fact]
+    public async Task Role_checks_can_be_turned_off() {
+        _roleAnswer = _ => Forbidden();
+        await StartAsync(("MCP_HIDE_DENIED_TOOLS", "false"));
+
+        Assert.Contains("trmm_list_agents", (await ToolsAsync()).Keys);
+        Assert.Empty(_trmmRequests);
+    }
+
+    [Fact]
+    public async Task Read_only_mode_lists_no_typed_writes() {
+        await StartAsync(("MCP_TOOLSETS", "all"), ("TRMM_READ_ONLY", "true"));
+
+        Assert.DoesNotContain((await ToolsAsync()).Keys, McpToolsets.IsWrite);
+    }
+
+    [Fact]
+    public void Every_tool_that_needs_one_permission_has_a_role_check() {
+        string[] unprobed = ["trmm_auth_status", "trmm_whoami", "trmm_sign_out", "trmm_clear_cache",
+            "trmm_api_search", "trmm_api_describe", "trmm_api_get", "trmm_api_invoke"];
+
+        Assert.Equal(McpToolsets.Tools.Keys.Except(unprobed).Order(StringComparer.Ordinal), McpRolePermissions.Probes.Keys.Order(StringComparer.Ordinal));
+        Assert.All(McpRolePermissions.Probes.Values, p => Assert.Contains(p.Method, new[] { "GET", "OPTIONS" }));
     }
 
     [Fact]

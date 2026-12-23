@@ -249,6 +249,7 @@ The server reads each setting from an environment variable, and otherwise from t
 | `TRMM_DPKEY_SECRET` (`_FILE`) | | Encrypts the key ring (AES-256-GCM); at least 32 characters. HTTP mode refuses to start without this or `TRMM_DPKEY_CERT_FILE`; Windows desktop uses DPAPI when neither is set. Keep it outside the data volume. `TRMM_DPKEY_UNENCRYPTED=1` skips the check (testing only) |
 | `MCP_TOOLSETS` | `default` | Toolsets to expose; see [MCP-SURFACE.md](MCP-SURFACE.md) |
 | `MCP_ENABLED_TOOLS` | | Further restrict to these tools |
+| `MCP_HIDE_DENIED_TOOLS` | `true` | Leave out of the tool list what the user's Tactical RMM role doesn't allow |
 | `TRMM_READ_ONLY` | `false` | Refuse every write |
 | `TRMM_API_MAX_TIER`, `TRMM_API_ALLOW_ADMIN`, `TRMM_API_ALLOW_DELETE`, `TRMM_API_ALLOW`, `TRMM_API_DENY` | | Raw API write policy |
 | `TRMM_API_ALLOW_SENSITIVE_READS` | `false` | Lets the raw API read keystore values, server settings, MeshCentral session links and installer deployments |
@@ -260,7 +261,7 @@ The server reads each setting from an environment variable, and otherwise from t
 | `MCP_ALLOW_HTTP_URLS` | | HTTP mode refuses `http://` for `TRMM_URL`, `AUTH_BASE_URL`, `PUBLIC_BASE_URL` and `TRMM_SSO_BASE_URL` unless they're localhost; `1` skips that (local testing only) |
 | `MCP_DCR_ALLOWED_REDIRECT_URIS`, `MCP_DCR_INITIAL_ACCESS_TOKEN` | | Client registration guards (HTTP mode needs one) |
 | `MCP_CORS_ALLOWED_ORIGINS` | | Browser origins allowed to call the server |
-| `TRUSTED_PROXY_CIDRS` | loopback | Reverse proxies whose `X-Forwarded-For`/`-Proto` are trusted. Set it to your proxy's address range, or every client shares the proxy's rate limits; anything in the range can claim any client IP |
+| `TRUSTED_PROXY_CIDRS` | loopback | IP addresses or CIDR ranges of reverse proxies whose `X-Forwarded-For`/`-Proto` are trusted. Set it to your proxy's address range, or every client shares the proxy's rate limits; anything in the range can claim any client IP. The server refuses to start on an entry it can't read |
 | `MCP_METRICS_ENABLED`, `MCP_METRICS_TOKEN` | | Prometheus `/metrics` |
 | `TRMM_TIMEZONE` | UTC | Organisation time zone for date hints |
 | `MCP_TOOL_TIMEOUT_SECONDS` | `200` | Longest a tool call may run (1 to 230) |

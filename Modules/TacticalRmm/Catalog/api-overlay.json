@@ -39,8 +39,7 @@
       "/core/codesign*",
       "/core/keystore*",
       "/core/customfields*",
-      "/core/urlaction",
-      "/core/urlaction/{id}*",
+      "/core/urlaction*",
       "/core/schedules*",
       "/alerts/templates*",
       "/clients/deployments*",
@@ -48,8 +47,11 @@
       "/reporting/schedules*",
       "/reporting/htmltemplates*",
       "/reporting/dataqueries*",
-      "/reporting/templates/import*",
-      "/reporting/templates/shared*"
+      "/reporting/templates*",
+      "/reporting/history*",
+      "/agents/*/registry*",
+      "/agents/*/files/rename",
+      "/agents/*/files/extract"
     ]
   },
   "side_effect_keywords": [
@@ -98,6 +100,7 @@
     { "pattern": "POST /agents/notes", "tier": "write" },
     { "pattern": "POST /agents/{agent_id}/notes", "tier": "write" },
     { "pattern": "PUT /agents/notes/{id}", "tier": "write" },
+    { "pattern": "PUT /agents/{agent_id}", "tier": "side-effect" },
     { "pattern": "PUT /software/{agent_id}", "tier": "side-effect" },
     { "pattern": "POST /core/webtermperms", "tier": "read" },
     { "pattern": "GET /core/clearcache", "tier": "admin" },

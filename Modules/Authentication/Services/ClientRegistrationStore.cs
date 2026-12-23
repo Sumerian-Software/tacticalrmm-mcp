@@ -94,6 +94,14 @@ internal sealed class ClientRegistrationStore : IDisposable {
         _ = PersistAsync();
     }
 
+    public void MarkSignedIn(string? clientId) {
+        if (string.IsNullOrEmpty(clientId) || Get(clientId) is not { HasSignedIn: false } client) {
+            return;
+        }
+        _cache[clientId] = client with { HasSignedIn = true, LastUsedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+        _ = PersistAsync();
+    }
+
     private void PruneIdleClients() {
         var cutoff = DateTimeOffset.UtcNow.Subtract(IdleTtl).ToUnixTimeMilliseconds();
         var stale = _cache
@@ -113,6 +121,7 @@ internal sealed class ClientRegistrationStore : IDisposable {
 
     private bool EvictOldestUnused() {
         var victim = _cache.Values
+            .Where(c => !c.HasSignedIn)
             .OrderBy(c => c.LastUsedAt)
             .ThenBy(c => c.CreatedAt)
             .FirstOrDefault();

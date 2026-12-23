@@ -1,3 +1,4 @@
+using System.IO.Pipelines;
 using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.DataProtection;
@@ -10,6 +11,11 @@ using TacticalRmmMcp.Tests.TestDoubles;
 using Xunit;
 
 namespace TacticalRmmMcp.Tests;
+using System.Text.Json;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+using TacticalRmmMcp.Modules.TacticalRmm.RawApi;
 
 public sealed class McpInteractionsTests {
     [Fact]
@@ -91,5 +97,60 @@ public sealed class McpInteractionsTests {
 
     private sealed class SynchronousProgress(Action<ProgressNotificationValue> onReport) : IProgress<ProgressNotificationValue> {
         public void Report(ProgressNotificationValue value) => onReport(value);
+    }
+
+    [Theory]
+    [InlineData("throw", false)]
+    [InlineData("cancel", false)]
+    [InlineData("accept", true)]
+    public async Task A_bulk_write_runs_only_when_the_client_prompt_is_accepted(string answer, bool runs) {
+        var writes = 0;
+        var handler = new StubHttpHandler {
+            Responder = r => {
+                if (r.Method != HttpMethod.Get) {
+                    Interlocked.Increment(ref writes);
+                }
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]", Encoding.UTF8, "application/json") };
+            }
+        };
+        await using var fixture = await TacticalRmmTestHelpers.Fixture.CreateAsync(handler);
+        await fixture.SignInAsync("k");
+        var tool = McpServerTool.Create(
+            async (McpServer server, CancellationToken ct) => await TacticalRmmMcpTools.TrmmSetMaintenanceMode(
+                fixture.Factory, fixture.ContextAccessor, fixture.Config, new ApiPolicy(new ApiPolicyOptions()), true,
+                client_id: 3, server: server, cancellationToken: ct),
+            new McpServerToolCreateOptions { Name = "maintenance" });
+        var toServer = new Pipe();
+        var toClient = new Pipe();
+        await using var server = McpServer.Create(
+            new StreamServerTransport(toServer.Reader.AsStream(), toClient.Writer.AsStream()), new McpServerOptions { ToolCollection = [tool] });
+        _ = server.RunAsync();
+        await using var client = await McpClient.CreateAsync(
+            new StreamClientTransport(toServer.Writer.AsStream(), toClient.Reader.AsStream()),
+            new McpClientOptions {
+                ProtocolVersion = "2025-06-18",
+                Capabilities = new ClientCapabilities { Elicitation = new ElicitationCapability { Form = new() } },
+                Handlers = new McpClientHandlers {
+                    ElicitationHandler = (_, _) => answer switch {
+                        "throw" => throw new InvalidOperationException("dialog closed"),
+                        "cancel" => ValueTask.FromResult(new ElicitResult { Action = "cancel" }),
+                        _ => ValueTask.FromResult(new ElicitResult {
+                            Action = "accept",
+                            Content = new Dictionary<string, JsonElement> { ["confirm"] = JsonElement.Parse("true") }
+                        })
+                    }
+                }
+            });
+
+        await client.CallToolAsync("maintenance").AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(runs, writes > 0);
+    }
+
+    [Fact]
+    public void A_body_too_long_to_show_in_full_does_not_fit_the_prompt() {
+        Assert.True(McpInteractions.FitsPrompt("""{"body":{"cmd":"whoami"}}"""));
+        Assert.False(McpInteractions.FitsPrompt("""{"body":{"cmd":"whoami"},"truncated":"cut"}"""));
+        Assert.False(McpInteractions.FitsPrompt(JsonSerializer.Serialize(new { body = new string('x', McpInteractions.MaxPromptBodyChars + 1) })));
     }
 }

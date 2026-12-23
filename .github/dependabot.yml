@@ -4,6 +4,8 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     groups:
       wolverine:
@@ -27,6 +29,8 @@ updates:
     directory: "/tests/TacticalRmmMcp.Tests"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     # The project reference exposes the server's packages here too; those update through the root entry.
     allow:
       - dependency-name: "coverlet.collector"
@@ -40,6 +44,8 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
@@ -47,6 +53,8 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       # Framework-aligned majors move together in a deliberate .NET upgrade, not one by one.
       - dependency-name: "dotnet/sdk"

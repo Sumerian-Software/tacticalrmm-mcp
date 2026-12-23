@@ -14,6 +14,7 @@ internal class McpModuleRegistrar : IModuleRegistrar {
 
     public void Register(IServiceCollection services, IConfiguration configuration) {
         services.AddSingleton(McpToolsets.FromConfiguration(configuration));
+        services.AddSingleton(sp => McpRolePermissions.Create(configuration, sp.GetRequiredService<ILogger<McpRolePermissions>>()));
         services.AddSingleton(McpToolLimits.FromConfiguration(configuration));
         services.AddSingleton<IUserConfirmation, ElicitationUserConfirmation>();
         services.AddSingleton<McpResourceSubscriptionRegistry>();

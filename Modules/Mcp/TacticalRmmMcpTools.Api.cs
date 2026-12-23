@@ -84,11 +84,18 @@ internal partial class TacticalRmmMcpTools {
         if (confirm == false || !McpInteractions.TryExtractPendingConfirmation(result, out var pendingToken, out var summary)) {
             return McpInteractions.WithoutConfirmationToken(result, "Nothing was changed. Call again without confirm=false to ask the user.");
         }
+        if (!McpInteractions.FitsPrompt(result)) {
+            return McpInteractions.WithoutConfirmationToken(result,
+                "Nothing was changed. The body is too long to show in full in a confirmation prompt; make this change in Tactical RMM.");
+        }
         var outcome = await McpInteractions.TryConfirmAsync(server, summary, cancellationToken).ConfigureAwait(false);
         return outcome == ElicitationOutcome.Confirmed
             ? await api.InvokeAsync(client, endpoint, method, body, confirm: true, confirmationToken: pendingToken, cancellationToken).ConfigureAwait(false)
-            : McpInteractions.WithoutConfirmationToken(result, "The user declined. Nothing was changed.");
+            : McpInteractions.WithoutConfirmationToken(result,
+                outcome == ElicitationOutcome.Declined ? "The user declined. Nothing was changed." : PromptFailed);
     }
+
+    internal const string PromptFailed = "Nothing was changed. The MCP client couldn't show its confirmation prompt; try again.";
 
     internal const string NoHumanConfirmation =
         "Nothing was changed. This server requires a person to confirm this write, and this MCP client can't ask them " +

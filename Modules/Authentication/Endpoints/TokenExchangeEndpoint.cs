@@ -30,6 +30,7 @@ internal static class TokenExchangeEndpoint {
         ITokenStore tokenStorage,
         IOAuthFlowStore flowStore,
         ClientCredentialsOptions clientCredentials,
+        ClientRegistrationStore clients,
         ILogger<TokenMarker> logger,
         [FromForm] string? grant_type,
         [FromForm] string? code,
@@ -41,10 +42,10 @@ internal static class TokenExchangeEndpoint {
         [FromForm] string? resource) {
         return (grant_type ?? "authorization_code") switch {
             "authorization_code" => await HandleAuthorizationCode(
-                config, tokenStorage, flowStore, logger, code, code_verifier, client_id, redirect_uri, resource)
+                config, tokenStorage, flowStore, clients, logger, code, code_verifier, client_id, redirect_uri, resource)
                 .ConfigureAwait(false),
             "refresh_token" => await HandleRefreshToken(
-                config, tokenStorage, logger, refresh_token, client_id, resource,
+                config, tokenStorage, clients, logger, refresh_token, client_id, resource,
                 (http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow().ToUnixTimeMilliseconds())
                 .ConfigureAwait(false),
             "client_credentials" => await HandleClientCredentials(
@@ -62,6 +63,7 @@ internal static class TokenExchangeEndpoint {
         AppConfig config,
         ITokenStore tokenStorage,
         IOAuthFlowStore flowStore,
+        ClientRegistrationStore clients,
         ILogger logger,
         string? code,
         string? code_verifier,
@@ -134,6 +136,7 @@ internal static class TokenExchangeEndpoint {
         var issued = await tokenStorage.CreateSessionAsync(
             completed.AccessToken, completed.RefreshToken, completed.UpstreamExpiresAt, completed.Principal,
             clientId: completed.ClientId).ConfigureAwait(false);
+        clients.MarkSignedIn(completed.ClientId);
 
         return Results.Ok(new {
             access_token = issued.AccessToken,
@@ -147,6 +150,7 @@ internal static class TokenExchangeEndpoint {
     private static async Task<IResult> HandleRefreshToken(
         AppConfig config,
         ITokenStore tokenStorage,
+        ClientRegistrationStore clients,
         ILogger logger,
         string? refresh_token,
         string? client_id,
@@ -197,6 +201,7 @@ internal static class TokenExchangeEndpoint {
             return InvalidGrant("The Tactical RMM sign-in expired; sign in again");
         }
 
+        clients.MarkSignedIn(session.ClientId);
         logger.LogInformation("Refresh OK | mcp={Hint} expiresIn={Seconds}s",
             SecretRedactor.Hint(tokens.AccessToken), AccessTokenExpiresIn);
 
