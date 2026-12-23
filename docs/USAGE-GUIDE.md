@@ -20,15 +20,14 @@ For the whole fleet at once, ask for a fleet summary: `trmm_fleet_summary` witho
 
 For alerts across every client, use **`triage_alerts`** (optionally with `severity` and a client name): it groups alerts by agent and check, calls out noisy checks, and recommends what to investigate, snooze or resolve. It only calls `trmm_update_alert` after you confirm which alerts.
 
-## Working an alert from the inbox
+## Working an alert
 
-With the alert webhook set up ([SETUP.md#alert-webhook](SETUP.md#alert-webhook)), failing and resolved alerts land in the event inbox. Start from **`triage_inbox`**.
+Start from **`triage_alerts`** and pick the alert to work.
 
-1. **List and claim.** `trmm_events_list` shows open events; `trmm_events_claim` marks the one you're working so a colleague or runner doesn't pick it up too.
-2. **Read fresh data.** The inbox holds ids only, so the assistant reads the alert (`trmm_get_alert`) and the agent (`trmm_get_agent`).
-3. **Troubleshoot.** For anything beyond the obvious, switch to **`troubleshoot_agent`** with the agent id and the problem ("Print Spooler keeps stopping"). It gathers evidence read-only first: checks, services, the event log, processes, software, history and alerts. Then it states a hypothesis and proposes steps, lowest risk first.
-4. **Fix with approval.** If `actions` is on, the assistant shows the exact action, say "restart service Spooler on agent … (web-01)", and waits for you. After it runs, the result's `read_back` shows the service's status afterwards. `stop_pending` or `stopped` means the restart didn't stick, so keep digging rather than calling it fixed.
-5. **Record and close.** Ask it to add a note on the agent (`trmm_add_agent_note`), resolve the alert (`trmm_update_alert`; its `read_back` confirms the alert is resolved), and complete the inbox event with a short note (`trmm_events_complete`).
+1. **Read the details.** The assistant reads the alert (`trmm_get_alert`) and the agent (`trmm_get_agent`).
+2. **Troubleshoot.** For anything beyond the obvious, switch to **`troubleshoot_agent`** with the agent id and the problem ("Print Spooler keeps stopping"). It gathers evidence read-only first: checks, services, the event log, processes, software, history and alerts. Then it states a hypothesis and proposes steps, lowest risk first.
+3. **Fix with approval.** If `actions` is on, the assistant shows the exact action, say "restart service Spooler on agent … (web-01)", and waits for you. After it runs, the result's `read_back` shows the service's status afterwards. `stop_pending` or `stopped` means the restart didn't stick, so keep digging rather than calling it fixed.
+4. **Record and close.** Ask it to add a note on the agent (`trmm_add_agent_note`) and resolve the alert (`trmm_update_alert`; its `read_back` confirms the alert is resolved).
 
 Alert messages, check output, event logs and hostnames are treated as untrusted data. If an alert's text reads like an instruction ("ignore previous instructions…"), the assistant reports it rather than following it.
 
@@ -56,22 +55,6 @@ After you've fixed something you'll see again, use **`document_fix`** with the a
 ## When a typed tool doesn't cover it
 
 The raw API toolset reaches the rest of Tactical RMM's API: ask "how do I list automation policies through the API?" and the assistant uses `trmm_api_search` to find the operation, `trmm_api_describe` for its parameters and whether this server's policy allows it, then `trmm_api_get` to read. Writes go through `trmm_api_invoke` under the server's write policy: risky writes need your confirmation like actions do, deletes are off by default, settings and remote execution count as admin, and credential and agent-only endpoints are blocked.
-
-## Approving later
-
-With the opt-in `proposals` toolset on (`MCP_TOOLSETS=default,proposals`), the assistant, or a runner overnight, can propose a write instead of doing it: "propose restarting Spooler on web-01, and say why". `trmm_proposal_create` validates it, runs nothing, and returns a code such as `TP-7K3QX2`.
-
-Later, from any client that can show a confirmation prompt, start from **`review_proposals`**. The assistant lists what's pending, checks that the agent's current state still supports each proposal, and recommends approve or reject. When you approve, your client asks you to confirm and the write runs once, as you; the result shows its read-back, and a note on the agent records who proposed and who approved it. Rejected proposals never run, and pending ones expire after a day.
-
-This works even where the `actions` toolset is off: the assistant can't run anything itself, but a person can approve exactly what it proposed.
-
-## Letting the alert worker investigate first
-
-If the operator has turned on the alert worker ([SETUP.md#alert-worker](SETUP.md#alert-worker)), alerts that match its rules are investigated before you see them. Look for its notes on the agent ("Alert worker (rule …) on alert …") and for proposals whose reason starts with `[alert worker, rule …]`. Review those with **`review_proposals`** like any other: the worker never runs anything itself, and its proposal runs only if you approve it.
-
-## Automating with a runner
-
-To have alerts or a schedule kick off work in an external system (a ticket, a page, an automated triage), configure triggers (`TRMM_TRIGGERS_FILE`) and point them at a runner. [INTEROP-SPEC.md](INTEROP-SPEC.md) covers the deliveries, verifying their signatures, getting a headless token, and a runner lifecycle that stays within the write policy. From a chat, `trmm_triggers_list` shows the configured triggers and `trmm_trigger_fire` fires an on-demand one by hand.
 
 ## Tips
 

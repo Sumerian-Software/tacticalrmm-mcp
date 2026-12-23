@@ -6,41 +6,28 @@ using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using TacticalRmmMcp.Modules.Common.Models;
-using TacticalRmmMcp.Modules.Proposals;
 using TacticalRmmMcp.Modules.TacticalRmm.Caching;
 using TacticalRmmMcp.Modules.TacticalRmm.Endpoints;
-using TacticalRmmMcp.Modules.TacticalRmm.Events;
 using TacticalRmmMcp.Modules.TacticalRmm.RawApi;
 using TacticalRmmMcp.Modules.TacticalRmm.Services;
-using TacticalRmmMcp.Modules.Triggers;
 
 namespace TacticalRmmMcp.Modules.Mcp;
 
 /// <summary>
-/// MCP resources and resource templates for Tactical RMM agents, clients, alerts, the event inbox and
-/// trigger routes, gated by <see cref="McpToolsets"/>.
+/// MCP resources and resource templates for Tactical RMM agents, clients and alerts, gated by <see cref="McpToolsets"/>.
 /// </summary>
 [McpServerResourceType]
 internal sealed class TacticalRmmMcpResources {
-    internal const string EventsInboxUri = "trmm://events/inbox";
-    internal const string TriggersRoutesUri = "trmm://triggers/routes";
-    internal const string ProposalsUri = "trmm://proposals";
     internal const string AgentTemplate = "trmm://agents/{agent_id}";
     internal const string ClientTemplate = "trmm://clients/{id}";
     internal const string AlertTemplate = "trmm://alerts/{id}";
 
-    internal const string EventsInboxName = "events_inbox";
-    internal const string TriggersRoutesName = "triggers_routes";
-    internal const string ProposalsName = "proposals";
     internal const string AgentName = "agent";
     internal const string ClientName = "client";
     internal const string AlertName = "alert";
 
     internal static readonly IReadOnlyDictionary<string, string> ResourceToolsets =
         new Dictionary<string, string>(StringComparer.Ordinal) {
-            [EventsInboxName] = McpToolsets.Events,
-            [TriggersRoutesName] = McpToolsets.Triggers,
-            [ProposalsName] = McpToolsets.Proposals,
             [AgentName] = McpToolsets.Agents,
             [ClientName] = McpToolsets.Clients,
             [AlertName] = McpToolsets.Alerts
@@ -59,9 +46,6 @@ internal sealed class TacticalRmmMcpResources {
             return null;
         }
         return uri switch {
-            EventsInboxUri => McpToolsets.Events,
-            TriggersRoutesUri => McpToolsets.Triggers,
-            ProposalsUri => McpToolsets.Proposals,
             _ when uri.StartsWith("trmm://agents/", StringComparison.Ordinal) => McpToolsets.Agents,
             _ when uri.StartsWith("trmm://clients/", StringComparison.Ordinal) => McpToolsets.Clients,
             _ when uri.StartsWith("trmm://alerts/", StringComparison.Ordinal) => McpToolsets.Alerts,
@@ -72,43 +56,6 @@ internal sealed class TacticalRmmMcpResources {
     internal static string AgentUri(string agentId) => $"trmm://agents/{Uri.EscapeDataString(agentId)}";
     internal static string ClientUri(int id) => $"trmm://clients/{id.ToString(CultureInfo.InvariantCulture)}";
     internal static string AlertUri(int id) => $"trmm://alerts/{id.ToString(CultureInfo.InvariantCulture)}";
-
-    [McpServerResource(UriTemplate = EventsInboxUri, Name = EventsInboxName, Title = "Tactical RMM Alert Event Inbox", MimeType = "application/json")]
-    [Description("Open Tactical RMM alert webhook events (oldest first, ids and alert classification only).")]
-    public static async Task<ResourceContents> ReadEventsInbox(
-        IEventInbox inbox,
-        EventInboxOptions options,
-        TacticalRmmSettings config,
-        TacticalRmmClientFactory clientFactory,
-        IHttpContextAccessor? httpContextAccessor,
-        AppConfig appConfig,
-        CancellationToken cancellationToken) {
-        var json = await TacticalRmmMcpTools.TrmmEventsList(inbox, options, config, clientFactory, httpContextAccessor, appConfig,
-                limit: 50, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-        return Text(EventsInboxUri, "application/json", json);
-    }
-
-    [McpServerResource(UriTemplate = TriggersRoutesUri, Name = TriggersRoutesName, Title = "Outbound Event & Cron Triggers", MimeType = "application/json")]
-    [Description("Configured outbound event and cron triggers from TRMM_TRIGGERS_FILE (secrets redacted).")]
-    public static ResourceContents ReadTriggersRoutes(TriggerOptions options) {
-        var json = TacticalRmmMcpTools.TrmmTriggersList(options);
-        return Text(TriggersRoutesUri, "application/json", json);
-    }
-
-    [McpServerResource(UriTemplate = ProposalsUri, Name = ProposalsName, Title = "Tactical RMM Proposals", MimeType = "application/json")]
-    [Description("Pending proposals waiting for a person to approve or reject them, newest first.")]
-    public static async Task<ResourceContents> ReadProposals(
-        IProposalStore store,
-        TacticalRmmSettings config,
-        TacticalRmmClientFactory clientFactory,
-        IHttpContextAccessor? httpContextAccessor,
-        AppConfig appConfig,
-        CancellationToken cancellationToken) {
-        var json = await TacticalRmmMcpTools.TrmmProposalList(store, config, clientFactory, httpContextAccessor, appConfig, limit: 50,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-        return Text(ProposalsUri, "application/json", json);
-    }
 
     [McpServerResource(UriTemplate = AgentTemplate, Name = AgentName, Title = "Tactical RMM Agent", MimeType = "application/json")]
     [Description("Read a Tactical RMM agent (endpoint) by agent_id with secret-like fields redacted.")]

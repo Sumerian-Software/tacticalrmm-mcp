@@ -511,4 +511,22 @@ internal partial class TacticalRmmMcpTools {
             _ => null
         };
     }
+
+    private static readonly Dictionary<string, string> AgentIdsQuery = new() { ["detail"] = "false" };
+    private static readonly string[] AgentIdField = ["agent_id"];
+
+    /// <summary>Agent ids the signed-in Tactical RMM user can see, or null when nobody is signed in.</summary>
+    internal static async Task<HashSet<string>?> VisibleAgentsAsync(
+        TacticalRmmClientFactory clientFactory, IHttpContextAccessor? httpContextAccessor, CancellationToken cancellationToken) {
+        var client = await clientFactory.CreateClientAsync(GetContext(httpContextAccessor), cancellationToken).ConfigureAwait(false);
+        if (client is null) {
+            return null;
+        }
+        using var hidden = TacticalRmmCacheObservation.Begin();
+        var data = await client.CachedAsync(TacticalRmmCacheTier.List, "GET /agents/ ids", TacticalRmmReadCache.CanonicalQuery(AgentIdsQuery),
+            [TacticalRmmCacheTags.Agents],
+            async ct => TrimFields(await client.GetAsync<JsonElement>("/agents/", AgentIdsQuery, ct).ConfigureAwait(false), AgentIdField),
+            cancellationToken).ConfigureAwait(false);
+        return [.. Rows(data).Select(a => Str(a, "agent_id")).OfType<string>()];
+    }
 }

@@ -71,22 +71,6 @@ public class McpToolsetsTests {
         Assert.False(toolsets.IsAllowed("trmm_setup"));
     }
 
-    [Fact]
-    public void Events_join_the_defaults_only_with_the_webhook_receiver() {
-        static McpToolsets WithReceiver(string? toolsets) =>
-            McpToolsets.FromConfiguration(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
-                [McpToolsets.ToolsetsEnv] = toolsets
-            }).Build(), webhookReceiver: true);
-
-        Assert.False(Parse().IsAllowed("trmm_events_list"));
-        Assert.True(Parse("default,events").IsAllowed("trmm_events_claim"));
-        Assert.True(WithReceiver(null).IsAllowed("trmm_events_list"));
-        Assert.True(WithReceiver("default").IsAllowed("trmm_events_complete"));
-        Assert.False(WithReceiver("core").IsAllowed("trmm_events_list"));
-        Assert.False(McpToolsets.IsWrite("trmm_events_claim"));
-        Assert.False(McpToolsets.IsWrite("trmm_events_complete"));
-    }
-
     [Theory]
     [InlineData("default,actions", "trmm_run_script", true)]
     [InlineData("default,actions", "trmm_list_agents", true)]

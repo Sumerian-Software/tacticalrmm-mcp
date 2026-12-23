@@ -1,6 +1,5 @@
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
-using TacticalRmmMcp.Modules.TacticalRmm.Events;
 
 namespace TacticalRmmMcp.Modules.Mcp;
 
@@ -53,7 +52,6 @@ internal static class McpCompletions {
         return reference switch {
             PromptReference { Name: var name } when toolsets is null || TacticalRmmMcpPrompts.IsAllowed(name, toolsets) =>
                 (name, arg) switch {
-                    (TacticalRmmMcpPrompts.TriageInboxName, "type") => EventInboxDeliveries.RecordTypes,
                     (TacticalRmmMcpPrompts.TriageAlertsName, "severity") => Severities,
                     (TacticalRmmMcpPrompts.PsaTicketNoteName, "audience") => TacticalRmmMcpPrompts.Audiences,
                     _ => []

@@ -17,12 +17,10 @@ internal sealed class McpToolsets {
     internal const string Scripts = "scripts";
     internal const string Logs = "logs";
     internal const string Actions = "actions";
-    internal const string Events = "events";
-    internal const string Triggers = "triggers";
-    internal const string Proposals = "proposals";
 
     internal static readonly string[] Defaults = [Core, Api, Agents, Clients, Alerts, Scripts, Logs];
-    internal static readonly string[] OptIn = [Actions, Events, Triggers, Proposals];
+    /// <summary>Commands, scripts and reboots: only on when MCP_TOOLSETS names them.</summary>
+    internal static readonly string[] OptIn = [Actions];
     internal static readonly string[] All = [.. Defaults, .. OptIn];
 
     internal static readonly IReadOnlyDictionary<string, McpToolInfo> Tools = BuildTools();
@@ -44,16 +42,9 @@ internal sealed class McpToolsets {
 
     internal static bool IsWrite(string toolName) => Tools.TryGetValue(toolName, out var info) && info.Writes;
 
-    /// <summary>The default toolsets; <see cref="Events"/> and <see cref="Triggers"/> join automatically when configured.
-    /// <see cref="Actions"/> (commands, scripts, reboots) is only ever on when MCP_TOOLSETS names it.</summary>
-    internal static string[] DefaultsFor(bool webhookReceiver, bool triggers = false) =>
-        [.. Defaults,
-            .. webhookReceiver ? [Events] : Array.Empty<string>(),
-            .. triggers ? [Triggers] : Array.Empty<string>()];
-
-    internal static McpToolsets FromConfiguration(IConfiguration configuration, bool webhookReceiver = false, bool triggers = false) {
+    internal static McpToolsets FromConfiguration(IConfiguration configuration) {
         ArgumentNullException.ThrowIfNull(configuration);
-        var toolsets = ParseToolsets(configuration[ToolsetsEnv], DefaultsFor(webhookReceiver, triggers));
+        var toolsets = ParseToolsets(configuration[ToolsetsEnv], Defaults);
         var enabled = ParseEnabledTools(configuration[EnabledToolsEnv], toolsets);
         return new McpToolsets(toolsets, enabled);
     }
@@ -150,11 +141,6 @@ internal sealed class McpToolsets {
         Add(Logs, false, "list_audit_logs");
         Add(Actions, true, "run_command", "run_script", "reboot_agent", "run_checks", "run_task", "service_action",
             "scan_updates", "install_updates", "recover_agent");
-        Add(Events, false, "events_list", "events_claim", "events_complete");
-        Add(Triggers, false, "triggers_list");
-        Add(Triggers, true, "trigger_fire");
-        Add(Proposals, false, "proposal_list", "proposal_create", "proposal_reject");
-        Add(Proposals, true, "proposal_approve");
         return tools;
     }
 }

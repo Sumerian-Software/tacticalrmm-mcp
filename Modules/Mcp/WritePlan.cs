@@ -4,8 +4,7 @@ using TacticalRmmMcp.Modules.TacticalRmm.Services;
 namespace TacticalRmmMcp.Modules.Mcp;
 
 /// <summary>
-/// A validated Tactical RMM write: what it calls, a summary a person can approve, and how to run it. Tools build one from
-/// their arguments; proposals rebuild it from stored arguments when someone approves.
+/// A validated Tactical RMM write: what it calls, a summary a person can approve, and how to run it.
 /// </summary>
 internal sealed record WritePlan(string Method, string Path, string? AgentId, string Summary) {
     public object? Body { get; init; }

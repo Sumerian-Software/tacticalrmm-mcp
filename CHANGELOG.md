@@ -7,6 +7,9 @@ All notable changes to this project are documented here. Version numbers match [
 ### Changed
 - The sign-in, consent, error and desktop status pages follow the Sumerian Software styleguide, in light and dark. Their stylesheets and font are served from `/signin/assets/`.
 
+### Removed
+- Alert automation: the event inbox (`events` toolset, `triage_inbox`), triggers (`triggers` toolset, `TRMM_TRIGGERS_*`), the Claude Code channel (`--channel`), proposals (`proposals` toolset, `review_proposals`) and the alert worker (`TRMM_ALERT_WORKER_*`), with their resources, metrics, settings, Helm values and the interop spec. Remove `events`, `triggers` and `proposals` from `MCP_TOOLSETS`, and their tools from `MCP_ENABLED_TOOLS`: the server refuses to start on names it doesn't know. The alert webhook stays and evicts cached reads; existing URL actions keep working.
+
 ### Fixed
 - Signing in when Tactical RMM doesn't answer (timeout or refused connection) showed a bare HTTP 500. The sign-in page now says Tactical RMM didn't answer, and those attempts don't count toward the username lockout. SSO start and provider listing handle timeouts the same way.
 
