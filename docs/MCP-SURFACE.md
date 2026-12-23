@@ -43,12 +43,12 @@ Every operation has a risk tier:
 | `read` | `GET /agents/`, `PATCH /alerts/` (a filtered read) | allowed |
 | `read-sensitive` | `/core/settings/`, `/core/keystore/`, MeshCentral control URLs, audit log | allowed, never cached |
 | `write` | notes, clients, sites, checks, tasks | allowed up to `TRMM_API_MAX_TIER` |
-| `side-effect` | run checks, service start/stop, update scans, scheduled reboot | confirmation above `TRMM_API_MAX_TIER` |
-| `admin` | send command, run script, reboot or shut down now, settings, users, roles, policies | denied unless `TRMM_API_ALLOW_ADMIN=true` |
+| `side-effect` | run checks, service start/stop, update scans, scheduled reboot, agent settings | confirmation above `TRMM_API_MAX_TIER` |
+| `admin` | send command, run script, reboot or shut down now, registry changes, report templates and runs, URL actions, settings, users, roles, policies | denied unless `TRMM_API_ALLOW_ADMIN=true` |
 | `destructive` | every `DELETE` | denied unless `TRMM_API_ALLOW_DELETE=true` |
 | `blocked` | agent-only `/api/v3/*`, sign-in and SSO endpoints, API keys, password/TOTP resets, chunked file transfer | denied; `TRMM_API_ALLOW` can unlock a named operation |
 
-Writes that need confirmation return a dry run with a `confirmation_token` first, then run when the identical call is repeated with `confirm=true` and the token.
+Writes that need confirmation return a dry run with a `confirmation_token` first, then run when the identical call is repeated with `confirm=true` and the token. When the client can ask the user, a body too long to show in full (10,000 characters) is refused.
 
 ## Prompts
 

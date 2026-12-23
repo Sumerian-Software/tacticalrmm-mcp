@@ -52,7 +52,7 @@ internal sealed class ApiPolicy(ApiPolicyOptions options, ApiCatalogService? cat
         if (Matches(options.Deny, method, concrete, op?.Path)) {
             return $"matches {ApiPolicyOptions.DenyEnv}";
         }
-        if (options.ReadOnly && method != "GET") {
+        if (options.ReadOnly && (method != "GET" || ChangesSomething(op?.Tier))) {
             return $"the server is read-only ({ApiPolicyOptions.ReadOnlyEnv}=true)";
         }
         if (options.Allow.Count > 0 && !Matches(options.Allow, method, concrete, op?.Path)) {
@@ -70,7 +70,7 @@ internal sealed class ApiPolicy(ApiPolicyOptions options, ApiCatalogService? cat
         if (Matches(options.Deny, op.Method, concrete, op.Path)) {
             return Deny($"matches {ApiPolicyOptions.DenyEnv}");
         }
-        if (options.ReadOnly && op.Method != "GET") {
+        if (options.ReadOnly && (op.Method != "GET" || ChangesSomething(tier))) {
             return Deny($"the server is read-only ({ApiPolicyOptions.ReadOnlyEnv}=true)");
         }
         if (options.Allow.Count > 0 && !Matches(options.Allow, op.Method, concrete, op.Path)) {
@@ -91,6 +91,8 @@ internal sealed class ApiPolicy(ApiPolicyOptions options, ApiCatalogService? cat
             _ => Confirm($"{ApiTiers.Name(tier)} is above {ApiPolicyOptions.MaxTierEnv} ({ApiTiers.Name(options.MaxTier)})")
         };
     }
+
+    private static bool ChangesSomething(ApiRiskTier? tier) => tier is > ApiRiskTier.ReadSensitive and < ApiRiskTier.Blocked;
 
     private static ApiPolicyDecision Deny(string reason) => new(ApiPolicyAction.Deny, reason);
 

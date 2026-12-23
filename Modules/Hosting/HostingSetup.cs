@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Serilog;
 using Serilog.Events;
@@ -7,6 +8,7 @@ using TacticalRmmMcp.Modules.Authentication.Endpoints;
 using TacticalRmmMcp.Modules.Authentication.Services;
 using TacticalRmmMcp.Modules.Common.Metrics;
 using TacticalRmmMcp.Modules.Common.Models;
+using TacticalRmmMcp.Modules.Common.Security;
 using TacticalRmmMcp.Modules.Mcp;
 using TacticalRmmMcp.Modules.TacticalRmm.Catalog;
 using TacticalRmmMcp.Modules.TacticalRmm.Endpoints;
@@ -114,6 +116,7 @@ internal static class HostingSetup {
 
     /// <summary>Rate limiting plus the health, metrics and OAuth endpoints both modes serve.</summary>
     public static void MapTacticalRmmMcpCommon(this WebApplication app, DateTime startedAt, McpHostMode mode) {
+        app.UseMiddleware<AuthRequestLimits>();
         app.UseRateLimiter();
         MapHealthEndpoints(app, startedAt);
         app.MapMetrics(startedAt);
@@ -197,8 +200,8 @@ internal static class HostingSetup {
             return ip;
         }
         string? clientId = ctx.Request.Query["client_id"];
-        if (string.IsNullOrEmpty(clientId) && ctx.Request.HasFormContentType) {
-            clientId = ctx.Request.Form["client_id"];
+        if (string.IsNullOrEmpty(clientId) && ctx.Features.Get<IFormFeature>()?.Form is { } form) {
+            clientId = form["client_id"];
         }
         return !string.IsNullOrEmpty(clientId) &&
                ctx.RequestServices.GetService<ClientRegistrationStore>()?.Contains(clientId) == true

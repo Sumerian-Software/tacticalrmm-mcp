@@ -237,4 +237,18 @@ public sealed class RedisTokenStoreTests : IAsyncLifetime, IDisposable {
         }
         return string.Join('\n', lines);
     }
+
+    [RedisFact]
+    public async Task Reuse_is_still_detected_after_the_upstream_token_in_force_at_rotation_has_lapsed() {
+        static long In(double seconds) => DateTimeOffset.UtcNow.AddSeconds(seconds).ToUnixTimeMilliseconds();
+        var first = await Store.CreateSessionAsync("knox:a", "", In(2), clientId: "c");
+        var current = (await Store.RedeemRefreshTokenAsync(first.RefreshToken)).Tokens!;
+        await Store.UpdateSessionTokensAsync(first.SessionId, "knox:a", "", In(60));
+        await Task.Delay(TimeSpan.FromSeconds(3));
+
+        var replay = await Store.RedeemRefreshTokenAsync(first.RefreshToken);
+
+        Assert.Equal(RefreshRedemptionStatus.Reused, replay.Status);
+        Assert.False(await Store.IsValidSessionAsync(current.AccessToken));
+    }
 }

@@ -282,7 +282,7 @@ internal static class SignInEndpoints {
     }
 
     private static CookieOptions ConsentCookie(AppConfig config) => new() {
-        Path = "/sso",
+        Path = Uri.TryCreate(config.TacticalRmm.SsoBaseUrl, UriKind.Absolute, out var sso) ? sso.AbsolutePath : "/sso",
         HttpOnly = true,
         Secure = config.TacticalRmm.SsoBaseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase),
         SameSite = SameSiteMode.Strict,

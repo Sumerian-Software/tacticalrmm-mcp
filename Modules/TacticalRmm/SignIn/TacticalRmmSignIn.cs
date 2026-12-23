@@ -242,6 +242,10 @@ internal sealed class TacticalRmmSignIn {
             doc.Dispose();
             throw new TacticalRmmSignInException("Tactical RMM is throttling sign-in attempts. Wait a minute and try again.", "throttled");
         }
+        if ((int)response.StatusCode >= 500) {
+            doc.Dispose();
+            throw new TacticalRmmSignInException("Tactical RMM had an error. Check that it's running, then try again.", "upstream_error");
+        }
         return new JsonReply(response.IsSuccessStatusCode, doc);
     }
 

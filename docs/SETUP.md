@@ -260,7 +260,7 @@ The server reads each setting from an environment variable, and otherwise from t
 | `MCP_ALLOW_HTTP_URLS` | | HTTP mode refuses `http://` for `TRMM_URL`, `AUTH_BASE_URL`, `PUBLIC_BASE_URL` and `TRMM_SSO_BASE_URL` unless they're localhost; `1` skips that (local testing only) |
 | `MCP_DCR_ALLOWED_REDIRECT_URIS`, `MCP_DCR_INITIAL_ACCESS_TOKEN` | | Client registration guards (HTTP mode needs one) |
 | `MCP_CORS_ALLOWED_ORIGINS` | | Browser origins allowed to call the server |
-| `TRUSTED_PROXY_CIDRS` | loopback | Reverse proxies whose `X-Forwarded-For`/`-Proto` are trusted. Set it to your proxy's address range, or every client shares the proxy's rate limits; anything in the range can claim any client IP |
+| `TRUSTED_PROXY_CIDRS` | loopback | IP addresses or CIDR ranges of reverse proxies whose `X-Forwarded-For`/`-Proto` are trusted. Set it to your proxy's address range, or every client shares the proxy's rate limits; anything in the range can claim any client IP. The server refuses to start on an entry it can't read |
 | `MCP_METRICS_ENABLED`, `MCP_METRICS_TOKEN` | | Prometheus `/metrics` |
 | `TRMM_TIMEZONE` | UTC | Organisation time zone for date hints |
 | `MCP_TOOL_TIMEOUT_SECONDS` | `200` | Longest a tool call may run (1 to 230) |

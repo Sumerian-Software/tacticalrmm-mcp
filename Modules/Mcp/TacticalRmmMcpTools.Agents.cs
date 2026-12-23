@@ -507,6 +507,7 @@ internal partial class TacticalRmmMcpTools {
         return outcome switch {
             ElicitationOutcome.Confirmed => null,
             ElicitationOutcome.Declined => ToJson(new { dry_run = true, action = summary, next_step = "The user declined. Nothing changed." }),
+            ElicitationOutcome.Failed => ToJson(new { dry_run = true, action = summary, next_step = PromptFailed }),
             _ when policy.Options.RequireHumanConfirmation => ToJson(new { dry_run = true, action = summary, next_step = NoHumanConfirmation }),
             _ => null
         };

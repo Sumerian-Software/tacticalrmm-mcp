@@ -28,7 +28,7 @@ internal static class ApiRedactor {
     internal static int Redact(JsonNode? node) {
         switch (node) {
             case JsonObject obj:
-                var count = 0;
+                var count = RedactNamedValues(obj);
                 foreach (var (key, value) in obj.ToList()) {
                     if (IsSecretName(key) && HasSecret(value)) {
                         obj[key] = Mask;
@@ -55,6 +55,55 @@ internal static class ApiRedactor {
             default:
                 return 0;
         }
+    }
+
+    // Key store entries, custom fields and registry values carry the secret's name in a sibling property.
+    private static int RedactNamedValues(JsonObject obj) {
+        var count = 0;
+        if (Text(obj, "name") is { } name && IsSecretName(name)) {
+            count += MaskProperty(obj, "value") + MaskProperty(obj, "data");
+        }
+        if (Text(obj, "object_type") is { } type && KeyStoreTypes.Contains(type, StringComparer.OrdinalIgnoreCase)) {
+            count += AuditSnapshots.Sum(key => obj[key] is JsonObject snapshot ? MaskProperty(snapshot, "value") : 0);
+        }
+        return count;
+    }
+
+    private static readonly string[] KeyStoreTypes = ["keystore", "globalkvstore"];
+    private static readonly string[] AuditSnapshots = ["before_value", "after_value"];
+
+    private static string? Text(JsonObject obj, string key) =>
+        obj[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    private static int MaskProperty(JsonObject obj, string key) {
+        if (!HasSecret(obj[key])) {
+            return 0;
+        }
+        obj[key] = Mask;
+        return 1;
+    }
+
+    /// <summary>
+    /// Masks only by property name and returns the masked names, so a person approving the body sees every other value exactly as sent.
+    /// </summary>
+    internal static List<string> RedactForApproval(JsonNode? node) {
+        var names = new List<string>();
+        switch (node) {
+            case JsonObject obj:
+                foreach (var (key, value) in obj.ToList()) {
+                    if (IsSecretName(key) && HasSecret(value)) {
+                        obj[key] = Mask;
+                        names.Add(key);
+                    } else {
+                        names.AddRange(RedactForApproval(value));
+                    }
+                }
+                break;
+            case JsonArray array:
+                names.AddRange(array.SelectMany(RedactForApproval));
+                break;
+        }
+        return names;
     }
 
     // MeshCentral control/terminal/file links carry a login token that opens a remote session.
