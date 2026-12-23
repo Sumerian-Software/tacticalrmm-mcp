@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Version numbers match [
 
 ## [Unreleased]
 
+### Changed
+- The sign-in, consent, error and desktop status pages follow the Sumerian Software styleguide, in light and dark. Their stylesheets and font are served from `/signin/assets/`.
+
 ### Fixed
 - Signing in when Tactical RMM doesn't answer (timeout or refused connection) showed a bare HTTP 500. The sign-in page now says Tactical RMM didn't answer, and those attempts don't count toward the username lockout. SSO start and provider listing handle timeouts the same way.
 

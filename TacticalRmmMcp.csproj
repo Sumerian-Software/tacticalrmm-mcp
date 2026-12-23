@@ -25,6 +25,8 @@
     <EmbeddedResource Include="Modules\TacticalRmm\Catalog\api-overlay.json" LogicalName="TacticalRmmMcp.Modules.TacticalRmm.Catalog.api-overlay.json" />
     <Content Remove="schema\tacticalrmm-openapi.json" />
     <EmbeddedResource Include="schema\tacticalrmm-openapi.json" LogicalName="TacticalRmmMcp.schema.tacticalrmm-openapi.json" />
+    <EmbeddedResource Include="Modules\Authentication\Assets\*.css;Modules\Authentication\Assets\*.woff2" LogicalName="TacticalRmmMcp.Modules.Authentication.Assets.%(Filename)%(Extension)" />
+    <None Update="Modules\Authentication\Assets\FiraCode-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
