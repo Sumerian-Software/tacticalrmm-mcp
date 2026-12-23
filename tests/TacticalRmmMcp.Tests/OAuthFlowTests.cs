@@ -491,10 +491,43 @@ public sealed partial class OAuthFlowTests : IAsyncLifetime {
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains($"{SsoBase}/start?state={state}&amp;provider=Entra", page, StringComparison.Ordinal);
-        Assert.Contains("Signing in lets <strong>client.example</strong> act as you", page, StringComparison.Ordinal);
+        Assert.Contains("Signing in lets <code>client.example</code> act as you", page, StringComparison.Ordinal);
         Assert.Equal("DENY", response.Headers.GetValues("X-Frame-Options").Single());
         Assert.Contains("frame-ancestors 'none'", response.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
         Assert.Equal("no-store", response.Headers.CacheControl!.ToString());
+    }
+
+    [Fact]
+    public async Task Pages_load_their_stylesheets_from_the_auth_base_url() {
+        using var expired = await _client.GetAsync("/sso/callback?state=nope");
+        var page = await expired.Content.ReadAsStringAsync();
+        var hrefs = Regex.Matches(page, "rel=\"stylesheet\" href=\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToList();
+
+        Assert.Equal(2, hrefs.Count);
+        Assert.DoesNotContain("<style", page, StringComparison.Ordinal);
+        foreach (var href in hrefs) {
+            Assert.StartsWith("http://localhost/signin/assets/", href, StringComparison.Ordinal);
+            using var css = await _client.GetAsync(href);
+            Assert.Equal(HttpStatusCode.OK, css.StatusCode);
+            Assert.Equal("text/css", css.Content.Headers.ContentType!.MediaType);
+            Assert.True(css.Headers.CacheControl!.Public);
+        }
+    }
+
+    [Fact]
+    public async Task Fonts_named_in_the_stylesheet_load_from_another_origin() {
+        var css = await _client.GetStringAsync("/signin/assets/signin.css");
+        var fonts = Regex.Matches(css, "url\\(\"([^\"]+)\"\\)").Select(m => m.Groups[1].Value).ToList();
+
+        Assert.Equal(3, fonts.Count);
+        foreach (var font in fonts) {
+            using var response = await _client.GetAsync("/signin/assets/" + font);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("font/woff2", response.Content.Headers.ContentType!.MediaType);
+            Assert.Equal("*", response.Headers.GetValues("Access-Control-Allow-Origin").Single());
+        }
+        using var missing = await _client.GetAsync("/signin/assets/nope.css");
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
 
     [Fact]

@@ -36,6 +36,7 @@ public sealed class ChannelRemoteSourceTests : IAsyncLifetime {
         "/ready",
         "/register",
         "/signin",
+        "/signin/assets/{file}",
         "/signin/local",
         "/sso/callback",
         "/sso/continue",
