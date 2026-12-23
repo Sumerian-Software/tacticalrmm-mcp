@@ -7,7 +7,6 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using TacticalRmmMcp.Modules.Common.Models;
 using TacticalRmmMcp.Modules.TacticalRmm.Caching;
-using TacticalRmmMcp.Modules.TacticalRmm.Endpoints;
 using TacticalRmmMcp.Modules.TacticalRmm.RawApi;
 using TacticalRmmMcp.Modules.TacticalRmm.Services;
 
@@ -65,8 +64,12 @@ internal sealed class TacticalRmmMcpResources {
         AppConfig appConfig,
         string agent_id,
         CancellationToken cancellationToken) {
-        var id = TacticalRmmWebhookEvents.AgentId(JsonSerializer.SerializeToElement(agent_id))
-            ?? throw new McpException("agent_id is not a valid Tactical RMM agent id.");
+        string id;
+        try {
+            id = TacticalRmmMcpTools.AgentId(agent_id);
+        } catch (ToolInputException ex) {
+            throw new McpException(ex.Message);
+        }
         return ReadEntityAsync(clientFactory, httpContextAccessor, appConfig, AgentUri(id), $"/agents/{id}/",
             [TacticalRmmCacheTags.Agent(id)], TacticalRmmMcpTools.AgentDetailFields, cancellationToken);
     }

@@ -39,12 +39,12 @@ internal static class StdioHost {
 
         var app = builder.Build();
         app.UseMiddleware<SecurityHeadersMiddleware>();
-        if (!HttpStartupGuards.StdioOAuthBindAllInterfaces()) {
-            // A web page using DNS rebinding reaches this listener under its own host name; only loopback names are ours.
-            app.Use((context, next) => context.Request.Host.Host is "localhost" or "127.0.0.1" or "[::1]" or "::1"
-                ? next(context)
-                : Results.StatusCode(StatusCodes.Status421MisdirectedRequest).ExecuteAsync(context));
-        }
+        // A web page using DNS rebinding reaches this listener under its own host name; only loopback names and AUTH_BASE_URL are ours.
+        var ownHost = new Uri(appConfig.AuthBaseUrl).Host;
+        app.Use((context, next) => context.Request.Host.Host is "localhost" or "127.0.0.1" or "[::1]" or "::1"
+                || string.Equals(context.Request.Host.Host, ownHost, StringComparison.OrdinalIgnoreCase)
+            ? next(context)
+            : Results.StatusCode(StatusCodes.Status421MisdirectedRequest).ExecuteAsync(context));
         app.MapTacticalRmmMcpCommon(startedAt, McpHostMode.DesktopStdio);
 
         var loginUrl = TacticalRmmMcpConstants.GetLoginUrl(appConfig);

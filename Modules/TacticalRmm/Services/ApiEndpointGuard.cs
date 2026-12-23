@@ -25,6 +25,9 @@ internal static class ApiEndpointGuard {
 
         // .NET and Tactical RMM's nginx decode the path before routing, so these would reach a route the policy never checked.
         var path = endpoint.Split('?', 2)[0];
+        if (path.Contains("//", StringComparison.Ordinal)) {
+            throw new ToolInputException("endpoint must not contain empty path segments ('//')");
+        }
         foreach (var segment in path.Split('/')) {
             var decoded = Uri.UnescapeDataString(segment);
             if (decoded is "." or ".." || (decoded != segment && decoded.IndexOfAny(['/', '\\', '%', '?', '#']) >= 0)) {

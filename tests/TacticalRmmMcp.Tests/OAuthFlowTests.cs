@@ -37,6 +37,7 @@ public sealed partial class OAuthFlowTests : IAsyncLifetime {
     private Exception? _unreachable;
     private bool _throttle;
     private int _knoxIssued;
+    private bool _badGateway;
     private WebApplication? _app;
     private HttpClient _client = null!;
 
@@ -119,6 +120,9 @@ public sealed partial class OAuthFlowTests : IAsyncLifetime {
         var body = request.Content?.ReadAsStringAsync().GetAwaiter().GetResult();
         _trmmRequests.Add((request, body));
         var path = request.RequestUri!.AbsolutePath;
+        if (_badGateway) {
+            return new HttpResponseMessage(HttpStatusCode.BadGateway);
+        }
         switch (path) {
             case "/_allauth/browser/v1/config/": {
                 var response = Json("""{"status":200,"data":{"socialaccount":{"providers":[{"id":"Entra","name":"Entra ID","icon":"mdi-microsoft"}]}}}""");
@@ -711,5 +715,66 @@ public sealed partial class OAuthFlowTests : IAsyncLifetime {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("reconnect the Tactical RMM connector", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Empty(_trmmRequests);
+    }
+
+    [Fact]
+    public async Task Registration_limits_the_number_and_size_of_redirect_uris_and_the_body() {
+        Task<HttpResponseMessage> Register(IEnumerable<string> uris) => _client.PostAsJsonAsync("/register", new { redirect_uris = uris });
+
+        using var many = await Register(Enumerable.Repeat(RedirectUri, 11));
+        using var longUri = await Register(["https://claude.ai/" + new string('a', 2048)]);
+        using var huge = await _client.PostAsync("/register", new StringContent(
+            JsonSerializer.Serialize(new { redirect_uris = Enumerable.Repeat(RedirectUri, 5000) }), Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, many.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, longUri.StatusCode);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, huge.StatusCode);
+    }
+
+    [Fact]
+    public async Task Consent_cookie_reaches_the_continue_route_when_sso_is_served_from_another_path() {
+        await RestartAsync(s => s.SsoBaseUrl = "https://api.example.com/mcp-sso");
+        var state = await AuthorizeAsync(await RegisterClientAsync(), Pkce().Challenge);
+        using (await _client.GetAsync($"/sso/start?state={state}&provider=Entra")) {
+        }
+
+        using var callback = await SsoCallbackAsync(state, SignedInSession);
+
+        var cookie = callback.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(SignInEndpoints.ConsentCookieName + "=", StringComparison.Ordinal));
+        var jar = new CookieContainer();
+        jar.SetCookies(new Uri("https://api.example.com/mcp-sso/callback"), cookie);
+        Assert.Contains(SignInEndpoints.ConsentCookieName, jar.GetCookieHeader(new Uri("https://api.example.com/mcp-sso/continue")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Exchanging_a_code_marks_the_client_as_used() {
+        var clientId = await RegisterClientAsync();
+        var (verifier, challenge) = Pkce();
+        var state = await AuthorizeAsync(clientId, challenge);
+        using var signIn = await _client.PostAsync("/signin/local", new FormUrlEncodedContent(new Dictionary<string, string> {
+            ["state"] = state, ["username"] = "bob", ["password"] = "right", ["totp"] = "123456"
+        }));
+        var clients = _app!.Services.GetRequiredService<ClientRegistrationStore>();
+        Assert.False(clients.Get(clientId)!.HasSignedIn);
+
+        using var token = await ExchangeCodeAsync(clientId, CodeFrom(signIn), verifier);
+
+        Assert.Equal(HttpStatusCode.OK, token.StatusCode);
+        Assert.True(clients.Get(clientId)!.HasSignedIn);
+    }
+
+    [Fact]
+    public async Task A_TacticalRmm_server_error_does_not_count_as_a_wrong_password() {
+        var state = await AuthorizeAsync(await RegisterClientAsync(), Pkce().Challenge);
+        _badGateway = true;
+        for (var i = 0; i <= LocalSignInThrottle.MaxFailures; i++) {
+            using var page = await LocalAsync(state, "right", "123456");
+            Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        }
+
+        _badGateway = false;
+        using var ok = await LocalAsync(state, "right", "123456");
+
+        Assert.Equal(HttpStatusCode.Redirect, ok.StatusCode);
     }
 }

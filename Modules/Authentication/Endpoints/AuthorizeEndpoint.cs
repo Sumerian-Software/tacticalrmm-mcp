@@ -51,7 +51,7 @@ internal static class AuthorizeEndpoint {
         var method = code_challenge_method ?? "plain";
         if (!string.Equals(method, "S256", StringComparison.Ordinal)) {
             logger.LogWarning("Authorize rejected — non-S256 challenge method | method={Method} client={ClientId}",
-                method, SecretRedactor.Hint(client_id));
+                LogValue.Clean(method), SecretRedactor.Hint(client_id));
             return Results.BadRequest(new {
                 error = "invalid_request",
                 error_description = "code_challenge_method must be S256"

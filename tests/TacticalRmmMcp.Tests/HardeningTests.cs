@@ -140,4 +140,47 @@ public sealed class HardeningTests : IDisposable {
         _clients.Dispose();
         try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
     }
+
+    private static ForwardedHeadersOptions ProxyOptions(string? value) {
+        var previous = Environment.GetEnvironmentVariable("TRUSTED_PROXY_CIDRS");
+        Environment.SetEnvironmentVariable("TRUSTED_PROXY_CIDRS", value);
+        try {
+            var services = new ServiceCollection();
+            TrustedProxyConfiguration.Configure(services);
+            using var provider = services.BuildServiceProvider();
+            return provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ForwardedHeadersOptions>>().Value;
+        } finally {
+            Environment.SetEnvironmentVariable("TRUSTED_PROXY_CIDRS", previous);
+        }
+    }
+
+    [Fact]
+    public void A_plain_proxy_address_trusts_only_that_address() {
+        var network = Assert.Single(ProxyOptions("10.0.0.5").KnownIPNetworks);
+
+        Assert.True(network.Contains(IPAddress.Parse("10.0.0.5")));
+        Assert.False(network.Contains(IPAddress.Parse("10.0.0.6")));
+    }
+
+    [Theory]
+    [InlineData("10.0.0.0/8,proxy.example")]
+    [InlineData("10.0.0.0/99")]
+    [InlineData(",")]
+    public void An_unreadable_proxy_entry_stops_startup(string value) =>
+        Assert.Contains("TRUSTED_PROXY_CIDRS", Assert.Throws<InvalidOperationException>(() => ProxyOptions(value)).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public async Task New_registrations_evict_clients_nobody_signed_in_through_and_never_the_others() {
+        RegisteredClient Client(string id, long at) =>
+            new() { ClientId = id, RedirectUris = ["https://claude.ai/api/mcp/auth_callback"], CreatedAt = at, LastUsedAt = at };
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        await _clients.AddAsync(Client("in-use", now - 1000));
+        _clients.MarkSignedIn("in-use");
+        await _clients.AddAsync(Client("unused", now - 500));
+        await Task.WhenAll(Enumerable.Range(0, 1000).Select(i => _clients.AddAsync(Client("flood-" + i, now + 60_000 + i))));
+
+        Assert.True(_clients.Contains("in-use"));
+        Assert.False(_clients.Contains("unused"));
+        Assert.True(_clients.Count <= 1000);
+    }
 }

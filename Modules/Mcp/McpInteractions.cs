@@ -8,7 +8,8 @@ namespace TacticalRmmMcp.Modules.Mcp;
 internal enum ElicitationOutcome {
     Unsupported,
     Confirmed,
-    Declined
+    Declined,
+    Failed
 }
 
 /// <summary>Asks the person using the MCP client to confirm something, in the client's own prompt.</summary>
@@ -62,7 +63,7 @@ internal static class McpInteractions {
             }
             return value.ValueKind == JsonValueKind.True ? ElicitationOutcome.Confirmed : ElicitationOutcome.Declined;
         } catch (Exception ex) when (ex is McpException or InvalidOperationException or NotSupportedException) {
-            return ElicitationOutcome.Unsupported;
+            return ElicitationOutcome.Failed;
         }
     }
 
@@ -82,8 +83,16 @@ internal static class McpInteractions {
     }
 
     private const int PromptDetailChars = 600;
+    internal const int MaxPromptBodyChars = 10_000;
 
     internal static string Clip(string text) => text.Length <= PromptDetailChars ? text : text[..PromptDetailChars] + "…";
+
+    /// <summary>False when the prompt can't show the whole body, so the person would approve something they can't see.</summary>
+    internal static bool FitsPrompt(string dryRun) {
+        using var doc = JsonDocument.Parse(dryRun);
+        return !doc.RootElement.TryGetProperty("truncated", out _)
+            && (!doc.RootElement.TryGetProperty("body", out var body) || body.GetRawText().Length <= MaxPromptBodyChars);
+    }
 
     internal static bool TryExtractPendingConfirmation(string json, out string token, out string summary) {
         token = "";
@@ -118,7 +127,10 @@ internal static class McpInteractions {
                 text.Append("\nTarget: ").Append(Clip(target.GetRawText()));
             }
             if (root.TryGetProperty("body", out var body) && body.ValueKind != JsonValueKind.Null) {
-                text.Append("\nBody: ").Append(Clip(body.GetRawText()));
+                text.Append("\nBody: ").Append(body.GetRawText());
+            }
+            if (root.TryGetProperty("hidden_fields", out var hidden)) {
+                text.Append("\nHidden here but sent: ").Append(hidden.GetRawText());
             }
             summary = text.ToString();
             return true;

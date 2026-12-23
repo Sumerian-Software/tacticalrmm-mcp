@@ -184,14 +184,14 @@ internal sealed class ApiRawAccess {
             switch (outcome.State) {
                 case ApiConfirmationState.Pending:
                     _logger.ApiWrite(op.Id, tierName, record, "confirmation_pending", TraceId());
-                    return await DryRunAsync(client, catalog, op, tierName, why, record, path, validated, outcome, cancellationToken).ConfigureAwait(false);
+                    return await DryRunAsync(client, catalog, op, tierName, why, record, endpoint, validated, outcome, cancellationToken).ConfigureAwait(false);
                 case ApiConfirmationState.Rejected:
                     Reject(op.Id, tierName, record, "confirmation rejected");
                     throw new ToolInputException(outcome.Reason ?? "confirmation rejected");
             }
         } else if (confirm == false) {
             _logger.ApiWrite(op.Id, tierName, record, "dry_run", TraceId());
-            return await DryRunAsync(client, catalog, op, tierName, why, record, path, validated, null, cancellationToken).ConfigureAwait(false);
+            return await DryRunAsync(client, catalog, op, tierName, why, record, endpoint, validated, null, cancellationToken).ConfigureAwait(false);
         }
 
         return await ExecuteAsync(client, match, tierName, record, verb, path, parameters, validated, cancellationToken).ConfigureAwait(false);
@@ -238,11 +238,11 @@ internal sealed class ApiRawAccess {
     }
 
     private async Task<string> DryRunAsync(
-        TacticalRmmClient client, ApiCatalog catalog, ApiOperation op, string tierName, JsonArray why, string record, string path,
+        TacticalRmmClient client, ApiCatalog catalog, ApiOperation op, string tierName, JsonArray why, string record, string endpoint,
         JsonNode? body, ApiConfirmationOutcome? pending, CancellationToken cancellationToken) {
         var envelope = new JsonObject {
             ["dry_run"] = true,
-            ["request"] = op.Method + " " + path,
+            ["request"] = op.Method + " " + endpoint,
             ["operation"] = op.Id,
             ["tier"] = tierName,
             ["why"] = why,
@@ -251,11 +251,13 @@ internal sealed class ApiRawAccess {
         if (op.Note is { } note) {
             envelope["note"] = note;
         }
-        if (await TargetAsync(client, catalog, path, body, cancellationToken).ConfigureAwait(false) is { } target) {
+        if (await TargetAsync(client, catalog, endpoint.Split('?', 2)[0], body, cancellationToken).ConfigureAwait(false) is { } target) {
             envelope["target"] = target;
         }
         var shownBody = body?.DeepClone();
-        ApiRedactor.Redact(shownBody);
+        if (ApiRedactor.RedactForApproval(shownBody) is { Count: > 0 } hidden) {
+            envelope["hidden_fields"] = new JsonArray([.. hidden.Distinct(StringComparer.Ordinal).Select(name => (JsonNode)name)]);
+        }
         envelope["body"] = shownBody;
         if (pending is { Token: { } token }) {
             envelope["confirmation_token"] = token;

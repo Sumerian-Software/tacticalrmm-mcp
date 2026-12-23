@@ -13,6 +13,9 @@ namespace TacticalRmmMcp.Modules.Authentication.Endpoints;
 /// stripped, trailing slash removed). Persists via ClientRegistrationStore.
 /// </summary>
 internal static class DynamicClientRegistrationEndpoint {
+    private const int MaxRedirectUris = 10;
+    private const int MaxRedirectUriLength = 2048;
+
     public static void MapDynamicClientRegistration(this IEndpointRouteBuilder app) {
         app.MapPost("/register", DynamicClientRegistration)
             .DisableAntiforgery()
@@ -50,6 +53,13 @@ internal static class DynamicClientRegistrationEndpoint {
             return Results.BadRequest(new {
                 error = "invalid_redirect_uri",
                 error_description = "redirect_uris must contain at least one URI"
+            });
+        }
+
+        if (redirectUris.Length > MaxRedirectUris || redirectUris.Any(u => u.Length > MaxRedirectUriLength)) {
+            return Results.BadRequest(new {
+                error = "invalid_redirect_uri",
+                error_description = $"At most {MaxRedirectUris} redirect_uris of up to {MaxRedirectUriLength} characters each"
             });
         }
 
