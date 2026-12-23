@@ -186,28 +186,15 @@ tacticalrmm:
     memoryLimitMb: 256
     # TTL for reads a Tactical RMM webhook evicts, in redis mode with the webhook enabled. 0 turns it off.
     webhookTtlSeconds: 900
-  # Webhook for Tactical RMM alert URL actions (Basic or Bearer auth); fills the event inbox
-  # and evicts cached reads. Set secret here or name an existingSecret.
+  # Webhook for Tactical RMM alert URL actions (Basic or Bearer auth); evicts
+  # the cached reads they affect. Set secret here or name an existingSecret.
   webhook:
     secret: ""
     # Basic auth username. Empty = tacticalrmm-mcp.
     username: ""
     existingSecret: ""
     existingSecretKey: trmm_webhook_secret
-  # Event inbox filled by the Tactical RMM webhook; see README "Event inbox".
-  events:
-    retentionHours: 168
-    max: 10000
-    claimTimeoutMinutes: 30
-  # Open event & 5-field cron trigger router (signed CloudEvents 1.0 webhooks); see docs/INTEROP-SPEC.md.
-  triggers:
-    enabled: false
-    # Triggers JSON ({"triggers": [...]}), rendered to a ConfigMap; or name an existing ConfigMap with key triggers.json.
-    config: ""
-    existingConfigMap: ""
-    timeoutSeconds: 15
-    maxRetries: 3
-  # Headless OAuth 2.1 client_credentials grant on /token for external runners; see docs/INTEROP-SPEC.md.
+  # Headless OAuth 2.1 client_credentials grant on /token for headless callers; see docs/SETUP.md.
   # Calls run as the Tactical RMM API key (Settings > Global Settings > API Keys).
   clientCredentials:
     enabled: false
@@ -260,7 +247,7 @@ networkPolicy:
   tacticalrmmCidrs: []
   # CIDRs of the Redis server. Empty = any address on ports 6379/6380; set it when you use Redis.
   redisCidrs: []
-  # Extra egress rules appended to the defaults (e.g. trigger targets on other ports).
+  # Extra egress rules appended to the defaults (e.g. another internal service).
   extraEgress: []
   # Namespace of the ingress controller allowed to reach the pod (default rules only).
   # The AKS application routing add-on uses app-routing-system.

@@ -14,7 +14,7 @@ Release history is in [GitHub Releases](https://github.com/Sumerian-Software/tac
 ### Sign in as yourself, with Tactical RMM SSO
 - **Real per-user sessions:** Users sign in through Tactical RMM's SSO providers (Entra ID, Google, Okta, any OIDC). Tactical RMM issues them a dashboard token, so role permissions, client/site restrictions and the audit log apply to everything the assistant does. No shared admin key sits behind the tools.
 - **Works with Tactical RMM as it ships:** You don't patch Tactical RMM or change the identity provider. You either run the server on a subdomain of the Tactical RMM domain, or proxy one path on the API host. See [docs/SETUP.md#sso](docs/SETUP.md#sso).
-- **Local sign-in too:** username, password and TOTP for installs without SSO, and API keys for desktop use and headless runners.
+- **Local sign-in too:** username, password and TOTP for installs without SSO, and API keys for desktop use and headless callers.
 
 ### Typed tools for day-to-day RMM work
 - Agents (status, hardware, checks, tasks, software, Windows updates, services, history, notes, maintenance mode), clients and sites, alerts (list, resolve, snooze), the script library and run history, and the audit log.
@@ -23,13 +23,6 @@ Release history is in [GitHub Releases](https://github.com/Sumerian-Software/tac
 ### The whole Tactical RMM API, under a policy
 - A bundled OpenAPI catalog of all 339 Tactical RMM operations, generated from the Tactical RMM source. `trmm_api_search`, `trmm_api_describe`, `trmm_api_get` and `trmm_api_invoke` reach anything the typed tools don't.
 - Every operation has a risk tier. Remote execution and settings count as `admin`, deletes are off by default, and agent-only and credential endpoints are blocked. A read-only switch and allow/deny lists sit on top. See [docs/MCP-SURFACE.md](docs/MCP-SURFACE.md).
-
-### Alert automation
-- **Alert webhook → event inbox:** a Tactical RMM URL action posts alert failures and resolutions to the server. MCP clients and scheduled tasks work them as a queue (`trmm_events_list` / `claim` / `complete`).
-- **Triggers:** route alert events, cron schedules or on-demand fires to any external runner as HMAC-signed CloudEvents 1.0 ([docs/triggers.example.json](docs/triggers.example.json)).
-- **Claude Code channel:** push new alert events into a running Claude Code session (`--channel`).
-- **Approve later:** a model or runner proposes a write (`trmm_proposal_create`); a technician approves it from any client that can confirm, and it runs once, as them.
-- **Alert worker:** alerts matching your rules are investigated by a model of your choice (any OpenAI-compatible API or Anthropic), read-only, which can propose a fix for a technician to approve.
 
 ### Production deployment
 - One binary, three modes: desktop **stdio**, **Docker** (HTTP) and **Kubernetes** (Helm; non-root, read-only rootfs, NetworkPolicy).
@@ -43,7 +36,6 @@ Release history is in [GitHub Releases](https://github.com/Sumerian-Software/tac
 | [Usage guide](docs/USAGE-GUIDE.md) | Worked examples: morning review, working an alert, handoffs and ticket notes, patch day, maintenance windows, runbooks |
 | [Setup & Deployment](docs/SETUP.md) | Sign-in and SSO (both deployment options, troubleshooting), stdio, Docker, Helm, alert webhook, configuration reference |
 | [MCP Surface](docs/MCP-SURFACE.md) | Toolsets and tools, actions safety, raw API tiers and policy, prompts, resources |
-| [Interop spec](docs/INTEROP-SPEC.md) | For runner authors: trigger deliveries, signature verification, `client_credentials`, runner lifecycle |
 | [Regenerating the API spec](tools/spec/README.md) | Building the OpenAPI catalog for another Tactical RMM version |
 
 ## Quick setup
@@ -88,7 +80,7 @@ Reads are cached per sign-in session, so one user never sees another user's cach
 
 ## Metrics
 
-Set `MCP_METRICS_ENABLED=1` and `MCP_METRICS_TOKEN`, then scrape `/metrics` with `Authorization: Bearer <token>`. The metrics cover sessions, OAuth flows, cache hits and evictions, event inbox counters and trigger deliveries.
+Set `MCP_METRICS_ENABLED=1` and `MCP_METRICS_TOKEN`, then scrape `/metrics` with `Authorization: Bearer <token>`. The metrics cover sessions, OAuth flows, and cache hits and evictions.
 
 ## License
 

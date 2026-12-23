@@ -12,7 +12,6 @@
 - [Connecting MCP clients](#connecting-mcp-clients)
 - [Alert webhook](#alert-webhook)
 - [Headless callers (client_credentials)](#headless-callers-client_credentials)
-- [Alert worker](#alert-worker)
 - [Configuration](#configuration)
 - [Configuration reference](#configuration-reference)
 
@@ -155,7 +154,7 @@ helm upgrade --install tacticalrmm-mcp helm/tacticalrmm-mcp \
   --set ingress.hosts[0].host=mcp.example.com
 ```
 
-See `helm/tacticalrmm-mcp/values.yaml`. With more than one replica, use the Redis token store (`TRMM_TOKEN_STORE_BACKEND=redis`), so that sign-ins, OAuth flow state and the event inbox are shared.
+See `helm/tacticalrmm-mcp/values.yaml`. With more than one replica, use the Redis token store (`TRMM_TOKEN_STORE_BACKEND=redis`), so that sign-ins, OAuth flow state are shared.
 
 ## Connecting MCP clients
 
@@ -163,7 +162,7 @@ Add `https://mcp.example.com/mcp` as a remote MCP server (in Claude: Settings > 
 
 ## Alert webhook
 
-Tactical RMM can call this server whenever an alert fails or resolves. The calls fill the event inbox (`trmm_events_list`), fire [triggers](../docs/triggers.example.json), and evict cached alert and check reads.
+Tactical RMM can call this server whenever an alert fails or resolves. The calls evict cached alert and check reads, so assistants see the change straight away.
 
 1. Set `TRMM_WEBHOOK_SECRET` on this server, at least 32 characters (for example `openssl rand -hex 24`).
 2. In Tactical RMM, store the same secret in the Global Key Store (Settings > Global Settings > Key Store) as `mcp_webhook_secret`.
@@ -179,9 +178,7 @@ Tactical RMM can call this server whenever an alert fails or resolves. The calls
    {
      "event": "alert.failure",
      "alert_id": "{{alert.id}}",
-     "agent_id": "{{alert.agent.agent_id}}",
-     "severity": "{{alert.severity}}",
-     "alert_type": "{{alert.alert_type}}"
+     "agent_id": "{{alert.agent.agent_id}}"
    }
    ```
 
@@ -189,11 +186,11 @@ Tactical RMM can call this server whenever an alert fails or resolves. The calls
 
 4. In each alert template (Settings > Alerts Manager), set the failure action to the first URL action and the resolved action to the second.
 
-The inbox keeps ids, severity and alert type only, never the alert message. Basic authentication (`TRMM_WEBHOOK_USERNAME`, default `tacticalrmm-mcp`, with the secret as the password) works too.
+The server reads the ids only and stores nothing from the call. Basic authentication (`TRMM_WEBHOOK_USERNAME`, default `tacticalrmm-mcp`, with the secret as the password) works too.
 
 ## Headless callers (client_credentials)
 
-External skill runners can get an MCP token without a browser:
+Scripts and services can get an MCP token without a browser:
 
 ```env
 MCP_CLIENT_CREDENTIALS_ENABLED=true
@@ -202,27 +199,18 @@ MCP_SERVICE_CLIENT_SECRET_FILE=/run/secrets/mcp/service_client_secret
 TRMM_SERVICE_API_KEY_FILE=/run/secrets/trmm/service_api_key
 ```
 
-Calls made with those tokens act as the Tactical RMM user that owns the API key. [INTEROP-SPEC.md](INTEROP-SPEC.md) covers the token request, trigger deliveries and signature verification for runner authors.
+Calls made with those tokens act as the Tactical RMM user that owns the API key. Give that user a role with only what the caller needs. The server's toolsets, read-only switch and raw API policy apply as for any user.
 
-## Alert worker
+Request a token, authenticating with HTTP Basic (`client_secret_basic`) or form fields (`client_secret_post`), not both:
 
-The optional alert worker investigates alerts that match rules you write, and can propose a fix for a technician to approve. It never changes anything itself: it reads through this server's own MCP tools as a Tactical RMM user you choose, and its only way to act is a proposal ([MCP-SURFACE.md#proposals](MCP-SURFACE.md#proposals)).
-
-It needs HTTP mode, the alert webhook, the `proposals` toolset (`MCP_TOOLSETS=default,proposals`), a rules file, a model, and a Tactical RMM API key:
-
-```env
-TRMM_ALERT_WORKER_RULES_FILE=/app/config/alert-worker.json
-TRMM_ALERT_WORKER_PROVIDER=openai        # any OpenAI-compatible API, or anthropic
-TRMM_ALERT_WORKER_MODEL=<model name>
-TRMM_ALERT_WORKER_API_KEY_FILE=/run/secrets/alert-worker/model_key
-TRMM_ALERT_WORKER_TRMM_API_KEY_FILE=/run/secrets/alert-worker/trmm_key
+```bash
+curl -s https://mcp.example.com/token \
+  -u "skill-runner:$MCP_SERVICE_CLIENT_SECRET" \
+  -d grant_type=client_credentials \
+  -d resource=https://mcp.example.com/mcp
 ```
 
-- **Provider:** `openai` speaks the chat completions API with tools, which OpenAI, Azure OpenAI, Ollama, vLLM, LiteLLM, OpenRouter and Gemini's OpenAI-compatible endpoint all accept; set `TRMM_ALERT_WORKER_BASE_URL` for anything but OpenAI (for example `http://ollama:11434/v1`, or an Azure deployment URL with `?api-version=…` and `TRMM_ALERT_WORKER_API_KEY_HEADER=api-key`). `anthropic` speaks the Messages API. No key is sent when `TRMM_ALERT_WORKER_API_KEY` is unset, for local models.
-- **Identity:** every read and proposal runs as the Tactical RMM user that owns `TRMM_ALERT_WORKER_TRMM_API_KEY`. Give it a role that can read what the rules need and nothing more. Its sessions can propose but never approve.
-- **Rules:** only alerts that match a rule are investigated. Each rule names its events, conditions (as in triggers: `severities`, `alert_types`, `agent_ids` and their `exclude_` forms), instructions for the model, the read-only tools it may use (`read_tools`, a safe default set when omitted), the writes it may propose (`propose_tools`, none when omitted), whether to add a note on the agent (`add_note`), and optional `model`, `max_tokens` and `timeout_seconds`. See [alert-worker.example.json](alert-worker.example.json). The server refuses to start when the file has an unknown field, a write in `read_tools`, or no enabled rule.
-- **Limits:** each alert runs at most once per rule. Runs are capped per UTC day (`TRMM_ALERT_WORKER_MAX_RUNS_PER_DAY`, default 50, shared across replicas with Redis), per run in tokens (`TRMM_ALERT_WORKER_MAX_TOKENS`, default 60000) and time (`TRMM_ALERT_WORKER_TIMEOUT_SECONDS`, default 180), and at 12 model calls. Everything Tactical RMM returns is passed to the model marked as untrusted data.
-- **Where results go:** a proposal (its reason starts with `[alert worker, rule <name>]`), an agent note when `add_note` is true, and a log line per run with the outcome and token count.
+Send it as `Authorization: Bearer mcp_…` to `/mcp`. There's no refresh token: request a new access token when it expires (`MCP_ACCESS_TOKEN_TTL_SECONDS`, default 3600).
 
 ## Configuration
 
@@ -236,7 +224,7 @@ The server reads each setting from an environment variable, and otherwise from t
   dotnet user-secrets list
   ```
 
-  `scripts/local-mcp.sh` and `scripts/local-channel.sh` pass the same user secrets to their containers, so they need no local .NET SDK beyond the one-time `dotnet user-secrets set` (or edit `secrets.json` by hand: `~/.microsoft/usersecrets/<id>/secrets.json`, `%APPDATA%\Microsoft\UserSecrets\<id>\secrets.json` on Windows, with `<id>` the `UserSecretsId` in `TacticalRmmMcp.csproj`). They need `jq` to read it.
+  `scripts/local-mcp.sh` passes the same user secrets to its container, so it needs no local .NET SDK beyond the one-time `dotnet user-secrets set` (or edit `secrets.json` by hand: `~/.microsoft/usersecrets/<id>/secrets.json`, `%APPDATA%\Microsoft\UserSecrets\<id>\secrets.json` on Windows, with `<id>` the `UserSecretsId` in `TacticalRmmMcp.csproj`). It needs `jq` to read it.
 - **Docker and Kubernetes:** use environment variables, and give secrets as files with the `_FILE` variants (Docker or Kubernetes secrets, a CSI driver).
 
 ## Configuration reference
@@ -270,14 +258,6 @@ The server reads each setting from an environment variable, and otherwise from t
 | `TRMM_CACHE_MAX_ENTRY_BYTES`, `TRMM_CACHE_MEMORY_LIMIT_MB` | `4194304`, `256` | Largest cacheable response, and the in-memory cache's total size. The agent list is cached trimmed (about 630 bytes per agent), so the default fits roughly 6,600 agents; a larger read is fetched every time and logged as a warning |
 | `TRMM_WEBHOOK_SECRET` | | Turns on `/webhooks/tacticalrmm`; at least 32 characters |
 | `MCP_ALLOW_HTTP_URLS` | | HTTP mode refuses `http://` for `TRMM_URL`, `AUTH_BASE_URL`, `PUBLIC_BASE_URL` and `TRMM_SSO_BASE_URL` unless they're localhost; `1` skips that (local testing only) |
-| `TRMM_TRIGGERS_FILE` | | Outbound trigger routes |
-| `TRMM_ALERT_WORKER_RULES_FILE` | | Turns on the alert worker; see [Alert worker](#alert-worker) |
-| `TRMM_ALERT_WORKER_PROVIDER`, `TRMM_ALERT_WORKER_MODEL`, `TRMM_ALERT_WORKER_BASE_URL` | , , provider's own | `openai` (any OpenAI-compatible API) or `anthropic`; the model; the API base URL |
-| `TRMM_ALERT_WORKER_API_KEY` (`_FILE`), `TRMM_ALERT_WORKER_API_KEY_HEADER` | | The model provider's key, and the header to send it in when not the provider's default |
-| `TRMM_ALERT_WORKER_TRMM_API_KEY` (`_FILE`) | | The Tactical RMM API key the worker reads and proposes as |
-| `TRMM_ALERT_WORKER_MAX_RUNS_PER_DAY`, `TRMM_ALERT_WORKER_MAX_TOKENS`, `TRMM_ALERT_WORKER_TIMEOUT_SECONDS` | `50`, `60000`, `180` | Daily run cap, and per-run token and time limits |
-| `TRMM_ALERT_WORKER_MCP_URL` | `http://127.0.0.1:<HTTP_PORT>/mcp` | Where the worker reaches this server's MCP endpoint |
-| `TRMM_PROPOSAL_TTL_HOURS`, `TRMM_PROPOSAL_MAX_PENDING` | `24`, `200` | How long a proposal waits for approval (1-168 hours), and how many can be pending at once; see [MCP-SURFACE.md#proposals](MCP-SURFACE.md#proposals) |
 | `MCP_DCR_ALLOWED_REDIRECT_URIS`, `MCP_DCR_INITIAL_ACCESS_TOKEN` | | Client registration guards (HTTP mode needs one) |
 | `MCP_CORS_ALLOWED_ORIGINS` | | Browser origins allowed to call the server |
 | `TRUSTED_PROXY_CIDRS` | loopback | Reverse proxies whose `X-Forwarded-For`/`-Proto` are trusted. Set it to your proxy's address range, or every client shares the proxy's rate limits; anything in the range can claim any client IP |

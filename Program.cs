@@ -1,10 +1,5 @@
-using TacticalRmmMcp.Modules.Channel;
 using TacticalRmmMcp.Modules.Common.Models;
 using TacticalRmmMcp.Modules.Hosting;
-
-if (args.Contains(ChannelHost.Flag)) {
-    return await ChannelHost.RunAsync().ConfigureAwait(false);
-}
 
 var appConfig = AppConfig.LoadFromEnvironment();
 var startedAt = DateTime.UtcNow;

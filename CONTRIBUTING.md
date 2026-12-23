@@ -46,7 +46,6 @@ dotnet user-secrets set TRMM_URL https://api.example.com
 
 - Stdio mode (desktop MCP client): `dotnet run`
 - HTTP mode (production-like): `dotnet run -- --http`. It refuses to start with open client registration unless `MCP_DCR_INITIAL_ACCESS_TOKEN` or `MCP_DCR_ALLOWED_REDIRECT_URIS` is set
-- Claude Code channel: `dotnet run -- --channel` with `TRMM_CHANNEL_SERVER_URL` set, or `scripts/local-channel.sh`
 
 ### Testing changes against a real Tactical RMM server
 
@@ -66,26 +65,24 @@ Set `TRMM_LOG_UPSTREAM_ERRORS=1` (user secret or shell) to see Tactical RMM's re
 
 | Path | Purpose |
 | ---- | ------- |
-| `Program.cs` | Picks the host mode (`--http`, `--channel`, otherwise desktop stdio) |
+| `Program.cs` | Picks the host mode (`--http`, otherwise desktop stdio) |
 | `Modules/` | One folder per module. Each has an `IModuleRegistrar` (`Modules/IModuleRegistrar.cs`) that registers its services; `Modules/Modules.cs` runs them in `Priority` order |
 | `Modules/Authentication/` | OAuth 2.1 authorization server, PKCE, DCR, encrypted token storage (file or Redis) |
-| `Modules/TacticalRmm/` | Tactical RMM client and credentials (`Services/`), sign-in against Tactical RMM's SSO and local login (`SignIn/`), the read cache (`Caching/`), the API operation catalog and its overlay (`Catalog/`), raw API tools and the write policy (`RawApi/`), the alert webhook receiver (`Endpoints/`) and the event inbox (`Events/`) |
+| `Modules/TacticalRmm/` | Tactical RMM client and credentials (`Services/`), sign-in against Tactical RMM's SSO and local login (`SignIn/`), the read cache (`Caching/`), the API operation catalog and its overlay (`Catalog/`), raw API tools and the write policy (`RawApi/`) and the alert webhook receiver (`Endpoints/`) |
 | `Modules/Mcp/` | MCP tools (`TacticalRmmMcpTools.*.cs`, one file per area), the toolset registry (`McpToolsets.cs`), the tool filter pipeline with audit, read-only, time and size limits (`McpServerSetup.cs`, `McpToolLimits.cs`), session instructions and HTTP transport options |
-| `Modules/Triggers/` | Outbound CloudEvents triggers for alert events, cron schedules and on-demand fires |
-| `Modules/Channel/` | Claude Code channel (`--channel`) |
 | `Modules/Common/` | Shared config, security helpers (`SecretEnv`, startup guards, CORS), middleware, metrics, request-path logging (`HotPathLog`) |
 | `Modules/Hosting/` | HTTP and stdio host setup |
 | `tests/TacticalRmmMcp.Tests/` | xUnit tests; `TestDoubles/` has HTTP stubs and a manual clock |
 | `schema/` | The bundled Tactical RMM OpenAPI spec (`tools/spec/` regenerates it) |
 | `helm/tacticalrmm-mcp/` | Kubernetes chart |
-| `docs/` | Setup guide, MCP surface reference, example trigger routes |
-| `scripts/` | `local-mcp.sh`, `local-channel.sh` |
+| `docs/` | Setup guide, usage guide, MCP surface reference |
+| `scripts/` | `local-mcp.sh` |
 
 Typed tools get a `TacticalRmmClient` for the caller through `WithClient` and call Tactical RMM directly. A new tool must be added to a toolset in `McpToolsets.cs`, or the server refuses to start, and needs MCP annotations (`ReadOnly`, `Destructive`, `Idempotent`, `OpenWorld`) on its `[McpServerTool]` attribute. Tools that change Tactical RMM are registered as writes so `TRMM_READ_ONLY` refuses them; tools that act on endpoints belong in the opt-in `actions` toolset and go through `RunActionAsync`, which previews unless `confirm=true`.
 
 ### Redis tests
 
-Tests for the Redis token store, OAuth flow store, cache and event inbox skip unless `TRMM_TEST_REDIS` points at a Redis they may flush (database 15). CI runs them against a Redis service container:
+Tests for the Redis token store, OAuth flow store and cache skip unless `TRMM_TEST_REDIS` points at a Redis they may flush (database 15). CI runs them against a Redis service container:
 
 ```bash
 docker run -d --rm -p 6379:6379 redis:7-alpine

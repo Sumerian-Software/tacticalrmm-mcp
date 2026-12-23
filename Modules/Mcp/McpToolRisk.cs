@@ -9,8 +9,7 @@ namespace TacticalRmmMcp.Modules.Mcp;
 /// <summary>What a tool call changes when it is not a read.</summary>
 internal enum McpToolTarget {
     TacticalRmm,
-    Server,
-    External
+    Server
 }
 
 internal sealed record McpToolRiskInfo(ApiRiskTier Tier, McpToolTarget Target);
@@ -18,8 +17,6 @@ internal sealed record McpToolRiskInfo(ApiRiskTier Tier, McpToolTarget Target);
 /// <summary>Adds the call's risk tier, what it changes and whether it was only a preview to a tool result's <c>_meta</c>.</summary>
 internal static class McpToolRisk {
     internal const string MetaKey = "tacticalrmm/risk";
-
-    private const string TriggerFireTool = "trmm_trigger_fire";
 
     /// <summary>Every tool that is not read-only, and the read-only tools that are not plain reads.</summary>
     internal static readonly IReadOnlyDictionary<string, McpToolRiskInfo> Tools = BuildTools();
@@ -35,9 +32,8 @@ internal static class McpToolRisk {
         Add(ApiRiskTier.ReadSensitive, McpToolTarget.TacticalRmm, "list_audit_logs");
         Add(ApiRiskTier.Write, McpToolTarget.TacticalRmm, "add_agent_note", "set_maintenance_mode", "update_alert", "sign_out");
         Add(ApiRiskTier.SideEffect, McpToolTarget.TacticalRmm, "run_checks", "run_task", "service_action", "scan_updates", "recover_agent");
-        Add(ApiRiskTier.Destructive, McpToolTarget.TacticalRmm, "run_command", "run_script", "reboot_agent", "install_updates", "api_invoke", "proposal_approve");
-        Add(ApiRiskTier.SideEffect, McpToolTarget.External, "trigger_fire");
-        Add(ApiRiskTier.Write, McpToolTarget.Server, "clear_cache", "events_claim", "events_complete", "proposal_create", "proposal_reject");
+        Add(ApiRiskTier.Destructive, McpToolTarget.TacticalRmm, "run_command", "run_script", "reboot_agent", "install_updates", "api_invoke");
+        Add(ApiRiskTier.Write, McpToolTarget.Server, "clear_cache");
         return tools;
     }
 
@@ -53,11 +49,10 @@ internal static class McpToolRisk {
         if (Info(tool.Name, readOnly) is { Tier: not (ApiRiskTier.Read or ApiRiskTier.ReadSensitive) } info) {
             risk["changes"] = info.Target switch {
                 McpToolTarget.Server => "server",
-                McpToolTarget.External => "external",
                 _ => "tacticalrmm"
             };
         }
-        if (IsPreview(result, tool.Name, arguments)) {
+        if (tool.Name == ApiRawAccess.InvokeTool && Reported(result)?.DryRun == true) {
             risk["preview"] = true;
         }
         result.Meta ??= [];
@@ -77,24 +72,6 @@ internal static class McpToolRisk {
         Tools.TryGetValue(tool, out var info) ? info
         : readOnly ? new McpToolRiskInfo(ApiRiskTier.Read, McpToolTarget.TacticalRmm)
         : null;
-
-    private static bool IsPreview(CallToolResult result, string tool, IDictionary<string, JsonElement>? arguments) => tool switch {
-        TriggerFireTool => Flag(arguments, "dry_run", true),
-        ApiRawAccess.InvokeTool => Reported(result)?.DryRun == true,
-        _ => false
-    };
-
-    private static bool Flag(IDictionary<string, JsonElement>? arguments, string name, bool fallback) {
-        if (arguments is null || !arguments.TryGetValue(name, out var value)) {
-            return fallback;
-        }
-        return value.ValueKind switch {
-            JsonValueKind.True => true,
-            JsonValueKind.False => false,
-            JsonValueKind.String when bool.TryParse(value.GetString(), out var parsed) => parsed,
-            _ => fallback
-        };
-    }
 
     private static (string? Tier, bool DryRun)? Reported(CallToolResult result) {
         if (result.Content.FirstOrDefault() is not TextContentBlock { Text: { } text }) {

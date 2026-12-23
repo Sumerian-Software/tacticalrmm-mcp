@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using TacticalRmmMcp.Modules.Channel;
 using TacticalRmmMcp.Modules.Common.Models;
 using TacticalRmmMcp.Modules.Mcp;
 using Xunit;
@@ -45,7 +44,6 @@ public partial class ToolNameReferenceTests {
             from readOnly in flags
             from item in new (string Name, string Text)[] {
                 ("prompt triage_alerts", TacticalRmmMcpPrompts.BuildTriageAlertsPrompt("error", "Acme", readOnly)),
-                ("prompt triage_inbox", TacticalRmmMcpPrompts.BuildTriageInboxPrompt("alert", 10, readOnly)),
                 ("prompt agent_health_check", TacticalRmmMcpPrompts.BuildAgentHealthCheckPrompt("abc")),
                 ("prompt client_health_check", TacticalRmmMcpPrompts.BuildClientHealthCheckPrompt(10)),
                 ("prompt troubleshoot actions", TacticalRmmMcpPrompts.BuildTroubleshootPrompt("abc", "disk full", actionsAvailable: true)),
@@ -54,8 +52,6 @@ public partial class ToolNameReferenceTests {
             select ($"{item.Name} ro={readOnly}", item.Text);
         return session
             .Concat(prompts)
-            .Append(("channel instructions", ChannelNotifications.Instructions))
-            .Append(("channel notice", ChannelNotifications.UntrustedNotice))
             .Append(("auth required", TacticalRmmMcpConstants.AuthRequiredMessage(config)));
     }
 
