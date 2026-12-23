@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/Sumerian-Software/tacticalrmm-mcp/releases) and GitHub Container Registry semver tags (`ghcr.io/sumerian-software/tacticalrmm-mcp:<version>`). Releases up to 0.1.0-alpha.6 are also on Docker Hub as `redanthrax/tacticalrmm-mcp:<version>`.
 
-## [Unreleased]
+## [0.1.0-alpha.11] - 2026-12-23
 
 ### Added
 - The tool list leaves out tools the user's Tactical RMM role doesn't allow (`MCP_HIDE_DENIED_TOOLS`, on by default), and tools that write when the server is read-only.
