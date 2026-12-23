@@ -58,12 +58,12 @@ internal static class McpSessionInstructions {
 
     private const string WriteNote = """
 
-        Every call runs as the signed-in Tactical RMM user, with that user's role permissions. Agents are identified by their agent_id string (not hostname): find it with trmm_list_agents. Tools that run commands or scripts, reboot, or change services and updates are in the actions toolset and act on real endpoints: confirm the target agent and the exact command with the user before calling them.
+        Every call runs as the signed-in Tactical RMM user, with that user's role permissions; tools the role doesn't allow are not listed. Agents are identified by their agent_id string (not hostname): find it with trmm_list_agents. Tools that run commands or scripts, reboot, or change services and updates are in the actions toolset and act on real endpoints: confirm the target agent and the exact command with the user before calling them.
         """;
 
     private const string ReadOnlyNote = """
 
-        This server is read-only (TRMM_READ_ONLY=true): tools that change Tactical RMM refuse.
+        This server is read-only (TRMM_READ_ONLY=true): tools that change Tactical RMM are not listed.
         """;
 
     private const string DesktopUnauthenticatedTemplate = """

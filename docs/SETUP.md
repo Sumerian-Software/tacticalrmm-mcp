@@ -249,6 +249,7 @@ The server reads each setting from an environment variable, and otherwise from t
 | `TRMM_DPKEY_SECRET` (`_FILE`) | | Encrypts the key ring (AES-256-GCM); at least 32 characters. HTTP mode refuses to start without this or `TRMM_DPKEY_CERT_FILE`; Windows desktop uses DPAPI when neither is set. Keep it outside the data volume. `TRMM_DPKEY_UNENCRYPTED=1` skips the check (testing only) |
 | `MCP_TOOLSETS` | `default` | Toolsets to expose; see [MCP-SURFACE.md](MCP-SURFACE.md) |
 | `MCP_ENABLED_TOOLS` | | Further restrict to these tools |
+| `MCP_HIDE_DENIED_TOOLS` | `true` | Leave out of the tool list what the user's Tactical RMM role doesn't allow |
 | `TRMM_READ_ONLY` | `false` | Refuse every write |
 | `TRMM_API_MAX_TIER`, `TRMM_API_ALLOW_ADMIN`, `TRMM_API_ALLOW_DELETE`, `TRMM_API_ALLOW`, `TRMM_API_DENY` | | Raw API write policy |
 | `TRMM_API_ALLOW_SENSITIVE_READS` | `false` | Lets the raw API read keystore values, server settings, MeshCentral session links and installer deployments |

@@ -24,6 +24,7 @@ internal static class McpServerSetup {
 
     internal static IMcpServerBuilder AddMcpToolPolicies(this IMcpServerBuilder builder) =>
         builder.WithRequestFilters(filters => {
+            filters.AddListToolsFilter(ToolAccessFilter);
             filters.AddCallToolFilter(ToolAuditFilter);
             filters.AddGetPromptFilter(PromptAccessFilter);
             filters.AddReadResourceFilter(ResourceAccessFilter);
@@ -38,6 +39,22 @@ internal static class McpServerSetup {
                 .BuildForHttpSessionAsync(context, config, tokenStore, readOnly, cancellationToken).ConfigureAwait(false);
         };
     }
+
+    private static McpRequestFilter<ListToolsRequestParams, ListToolsResult> ToolAccessFilter =>
+        next => async (context, cancellationToken) => {
+            var result = await next(context, cancellationToken).ConfigureAwait(false);
+            var services = context.Services ?? context.Server.Services
+                ?? throw new InvalidOperationException("MCP tool list has no service provider.");
+            var readOnly = services.GetRequiredService<ApiPolicy>().Options.ReadOnly;
+            var tools = result.Tools.Where(t => !readOnly || !McpToolsets.IsWrite(t.Name)).ToList();
+            var client = await services.GetRequiredService<TacticalRmmClientFactory>()
+                .CreateClientAsync(services.GetService<IHttpContextAccessor>()?.HttpContext, cancellationToken).ConfigureAwait(false);
+            var denied = await services.GetRequiredService<McpRolePermissions>()
+                .DeniedAsync(client, tools.Select(t => t.Name), cancellationToken).ConfigureAwait(false);
+            result.Tools = [.. tools.Where(t => !denied.Contains(t.Name))];
+            result.CacheScope = CacheScope.Private;
+            return result;
+        };
 
     private static McpRequestFilter<CallToolRequestParams, CallToolResult> ToolAuditFilter =>
         next => async (context, cancellationToken) => {
@@ -146,14 +163,16 @@ internal static class McpServerSetup {
         };
 
     private static McpRequestFilter<ReadResourceRequestParams, ReadResourceResult> ResourceAccessFilter =>
-        next => (context, cancellationToken) => {
+        next => async (context, cancellationToken) => {
             var uri = context.Params?.Uri ?? "";
             var services = context.Services ?? context.Server.Services
                 ?? throw new InvalidOperationException("MCP resource request has no service provider.");
             if (!TacticalRmmMcpResources.IsUriAllowed(uri, services.GetRequiredService<McpToolsets>())) {
                 throw new ModelContextProtocol.McpException($"Resource '{uri}' is not enabled on this deployment.");
             }
-            return next(context, cancellationToken);
+            var result = await next(context, cancellationToken).ConfigureAwait(false);
+            result.CacheScope = CacheScope.Private;
+            return result;
         };
 
     private static CallToolResult ErrorResult(string text) =>

@@ -17,6 +17,16 @@ All tools are prefixed `trmm_`. They run as the signed-in Tactical RMM user, so 
 | `logs` | yes | `list_audit_logs` |
 | `actions` | opt-in | `run_command`, `run_script`, `reboot_agent`, `run_checks`, `run_task`, `service_action`, `scan_updates`, `install_updates`, `recover_agent` |
 
+### Tools hidden by role
+
+The tool list leaves out tools the user's Tactical RMM role doesn't allow. When a client asks for the list, the server checks each permission with a request that changes nothing, and remembers the answers for 5 minutes per sign-in. After a role change, reconnect if the client keeps its old list.
+
+- Tactical RMM still checks the role on every call. If a check fails or times out, the tool stays listed.
+- A role limited to some clients or sites still sees the tool; calls for other agents are refused.
+- The raw API tools, prompts and resources are always listed.
+- `TRMM_READ_ONLY=true` also hides the tools that write.
+- `MCP_HIDE_DENIED_TOOLS=false` turns the role checks off.
+
 ### Actions
 
 Tools in `actions` change real endpoints. Each one:
