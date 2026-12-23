@@ -109,12 +109,6 @@ spec:
           value: {{ .Values.tacticalrmm.cache.memoryLimitMb | int | quote }}
         - name: TRMM_CACHE_WEBHOOK_TTL_SECONDS
           value: {{ .Values.tacticalrmm.cache.webhookTtlSeconds | int | quote }}
-        - name: TRMM_EVENTS_RETENTION_HOURS
-          value: {{ .Values.tacticalrmm.events.retentionHours | int | quote }}
-        - name: TRMM_EVENTS_MAX
-          value: {{ .Values.tacticalrmm.events.max | int | quote }}
-        - name: TRMM_EVENTS_CLAIM_TIMEOUT_MINUTES
-          value: {{ .Values.tacticalrmm.events.claimTimeoutMinutes | int | quote }}
         - name: TRMM_DPKEY_DIR
           value: {{ .Values.tacticalrmm.dpKeyDir | quote }}
         {{- if .Values.tacticalrmm.dataProtection.unencrypted }}
@@ -148,16 +142,6 @@ spec:
         {{- with .Values.tacticalrmm.webhook.username }}
         - name: TRMM_WEBHOOK_USERNAME
           value: {{ . | quote }}
-        {{- end }}
-        {{- with .Values.tacticalrmm.triggers }}
-        {{- if .enabled }}
-        - name: TRMM_TRIGGERS_FILE
-          value: /app/triggers/triggers.json
-        - name: TRMM_TRIGGERS_TIMEOUT_SECONDS
-          value: {{ .timeoutSeconds | int | quote }}
-        - name: TRMM_TRIGGERS_MAX_RETRIES
-          value: {{ .maxRetries | int | quote }}
-        {{- end }}
         {{- end }}
         {{- with .Values.tacticalrmm.clientCredentials }}
         {{- if .enabled }}
@@ -275,11 +259,6 @@ spec:
           mountPath: /app/secrets
           readOnly: true
         {{- end }}
-        {{- if .Values.tacticalrmm.triggers.enabled }}
-        - name: triggers-config
-          mountPath: /app/triggers
-          readOnly: true
-        {{- end }}
         livenessProbe:
           {{- toYaml .Values.livenessProbe | nindent 12 }}
         readinessProbe:
@@ -311,11 +290,6 @@ spec:
               items:
               {{- toYaml $items | nindent 14 }}
           {{- end }}
-      {{- end }}
-      {{- if .Values.tacticalrmm.triggers.enabled }}
-      - name: triggers-config
-        configMap:
-          name: {{ default (printf "%s-triggers" (include "tacticalrmm-mcp.fullname" .)) .Values.tacticalrmm.triggers.existingConfigMap | quote }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

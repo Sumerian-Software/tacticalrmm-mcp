@@ -6,15 +6,14 @@ using Xunit;
 namespace TacticalRmmMcp.Tests;
 
 public sealed class McpPromptsAndResourcesTests {
-    private static McpToolsets Toolsets(string? toolsets = null, bool webhook = false) =>
+    private static McpToolsets Toolsets(string? toolsets = null) =>
         McpToolsets.FromConfiguration(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
             [McpToolsets.ToolsetsEnv] = toolsets
-        }).Build(), webhookReceiver: webhook);
+        }).Build());
 
     [Theory]
     [InlineData(null, TacticalRmmMcpPrompts.TriageAlertsName, true)]
     [InlineData(null, TacticalRmmMcpPrompts.AgentHealthCheckName, true)]
-    [InlineData(null, TacticalRmmMcpPrompts.TriageInboxName, false)]
     [InlineData("core,agents", TacticalRmmMcpPrompts.TriageAlertsName, false)]
     [InlineData("core,agents", TacticalRmmMcpPrompts.TroubleshootAgentName, true)]
     [InlineData(null, TacticalRmmMcpPrompts.IncidentHandoffName, true)]
@@ -24,15 +23,9 @@ public sealed class McpPromptsAndResourcesTests {
     [InlineData("core,agents", TacticalRmmMcpPrompts.PatchComplianceReviewName, false)]
     [InlineData(null, TacticalRmmMcpPrompts.DocumentFixName, true)]
     [InlineData("core,agents", TacticalRmmMcpPrompts.DocumentFixName, false)]
-    [InlineData(null, TacticalRmmMcpPrompts.ReviewProposalsName, false)]
-    [InlineData("default,proposals", TacticalRmmMcpPrompts.ReviewProposalsName, true)]
     [InlineData(null, "triage_ticket", false)]
     public void Prompts_follow_their_toolsets(string? toolsets, string prompt, bool allowed) =>
         Assert.Equal(allowed, TacticalRmmMcpPrompts.IsAllowed(prompt, Toolsets(toolsets)));
-
-    [Fact]
-    public void The_inbox_prompt_appears_with_the_webhook_receiver() =>
-        Assert.True(TacticalRmmMcpPrompts.IsAllowed(TacticalRmmMcpPrompts.TriageInboxName, Toolsets(webhook: true)));
 
     [Fact]
     public void Troubleshooting_never_runs_actions_unless_they_are_enabled() {
@@ -55,11 +48,7 @@ public sealed class McpPromptsAndResourcesTests {
     [InlineData("trmm://clients/3", null, true)]
     [InlineData("trmm://alerts/9", null, true)]
     [InlineData("trmm://alerts/9", "core,agents", false)]
-    [InlineData(TacticalRmmMcpResources.EventsInboxUri, null, false)]
-    [InlineData(TacticalRmmMcpResources.EventsInboxUri, "default,events", true)]
-    [InlineData(TacticalRmmMcpResources.TriggersRoutesUri, "default,triggers", true)]
-    [InlineData(TacticalRmmMcpResources.ProposalsUri, null, false)]
-    [InlineData(TacticalRmmMcpResources.ProposalsUri, "default,proposals", true)]
+    [InlineData("trmm://events/inbox", "all", false)]
     [InlineData("trmm://tickets/5", "all", false)]
     public void Resource_uris_follow_their_toolsets(string resource, string? toolsets, bool allowed) =>
         Assert.Equal(allowed, TacticalRmmMcpResources.IsUriAllowed(resource, Toolsets(toolsets)));
@@ -110,16 +99,6 @@ public sealed class McpPromptsAndResourcesTests {
         Assert.Contains("client_id=3", with, StringComparison.Ordinal);
         Assert.DoesNotContain("trmm_install_updates", without, StringComparison.Ordinal);
         Assert.Contains("site_id=7", without, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Proposal_review_never_approves_on_a_read_only_server_or_on_its_own() {
-        var writable = TacticalRmmMcpPrompts.BuildReviewProposalsPrompt(readOnly: false);
-        var readOnly = TacticalRmmMcpPrompts.BuildReviewProposalsPrompt(readOnly: true);
-
-        Assert.Contains("Never approve on my behalf", writable, StringComparison.Ordinal);
-        Assert.Contains("untrusted data", writable, StringComparison.Ordinal);
-        Assert.DoesNotContain("trmm_proposal_approve", readOnly, StringComparison.Ordinal);
     }
 
     [Fact]

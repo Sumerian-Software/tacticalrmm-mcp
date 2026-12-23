@@ -77,20 +77,7 @@ public sealed class McpToolRiskTests {
     }
 
     [Theory]
-    [InlineData(null, true)]
-    [InlineData("""{"dry_run":"false"}""", false)]
-    public void Firing_a_trigger_is_an_external_side_effect(string? arguments, bool preview) {
-        var risk = Annotate("trmm_trigger_fire", readOnly: false, arguments);
-
-        Assert.Equal("side-effect", risk.GetProperty("tier").GetString());
-        Assert.Equal("external", risk.GetProperty("changes").GetString());
-        Assert.Equal(preview, risk.TryGetProperty("preview", out var p) && p.GetBoolean());
-    }
-
-    [Theory]
     [InlineData("trmm_clear_cache", false, "write")]
-    [InlineData("trmm_events_claim", false, "write")]
-    [InlineData("trmm_events_complete", false, "write")]
     public void Server_only_tools_say_so(string tool, bool destructive, string tier) {
         var risk = Annotate(tool, readOnly: false, destructive: destructive);
 

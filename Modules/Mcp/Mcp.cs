@@ -3,8 +3,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.AspNetCore;
 #pragma warning restore IDE0005
-using TacticalRmmMcp.Modules.TacticalRmm.Events;
-using TacticalRmmMcp.Modules.Triggers;
 
 namespace TacticalRmmMcp.Modules.Mcp;
 
@@ -15,8 +13,7 @@ internal class McpModuleRegistrar : IModuleRegistrar {
     public int Priority => 4;
 
     public void Register(IServiceCollection services, IConfiguration configuration) {
-        services.AddSingleton(McpToolsets.FromConfiguration(
-            configuration, EventInboxOptions.ReceiverConfigured, TriggerOptions.IsConfigured));
+        services.AddSingleton(McpToolsets.FromConfiguration(configuration));
         services.AddSingleton(McpToolLimits.FromConfiguration(configuration));
         services.AddSingleton<IUserConfirmation, ElicitationUserConfirmation>();
         services.AddSingleton<McpResourceSubscriptionRegistry>();

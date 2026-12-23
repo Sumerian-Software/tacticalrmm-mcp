@@ -1,9 +1,7 @@
 using TacticalRmmMcp.Modules.Authentication.Services;
 using TacticalRmmMcp.Modules.Common.Models;
-using TacticalRmmMcp.Modules.Proposals;
 using TacticalRmmMcp.Modules.TacticalRmm.Caching;
 using TacticalRmmMcp.Modules.TacticalRmm.Catalog;
-using TacticalRmmMcp.Modules.TacticalRmm.Events;
 using TacticalRmmMcp.Modules.TacticalRmm.RawApi;
 using TacticalRmmMcp.Modules.TacticalRmm.Services;
 using TacticalRmmMcp.Modules.TacticalRmm.SignIn;
@@ -11,7 +9,7 @@ using TacticalRmmMcp.Modules.TacticalRmm.SignIn;
 namespace TacticalRmmMcp.Modules.TacticalRmm;
 
 /// <summary>
-/// Tactical RMM module registration — sign-in, API client, read cache, event inbox and API catalog.
+/// Tactical RMM module registration — sign-in, API client, read cache and API catalog.
 /// </summary>
 internal class TacticalRmmModuleRegistrar : IModuleRegistrar {
     public int Priority => 3;
@@ -41,8 +39,6 @@ internal class TacticalRmmModuleRegistrar : IModuleRegistrar {
                 : null,
             sp.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(),
             sp.GetService<TimeProvider>()));
-        AddEventInbox(services, configuration);
-        AddProposals(services, configuration);
         services.AddScoped(sp => new TacticalRmmClientFactory(
             sp.GetRequiredService<TacticalRmmSettings>(),
             sp.GetRequiredService<McpAuthenticationService>(),
@@ -73,25 +69,6 @@ internal class TacticalRmmModuleRegistrar : IModuleRegistrar {
             sp.GetRequiredService<ApiPolicy>(),
             sp.GetRequiredService<IApiWriteConfirmer>(),
             sp.GetRequiredService<ILogger<ApiRawAccess>>()));
-    }
-
-    private static void AddEventInbox(IServiceCollection services, IConfiguration configuration) {
-        var options = EventInboxOptions.FromConfiguration(configuration);
-        services.AddSingleton(options);
-        services.AddSingleton<EventInboxMetrics>();
-        services.AddSingleton<IEventInbox>(sp =>
-            sp.GetService<StackExchange.Redis.IConnectionMultiplexer>() is { } redis
-                ? new RedisEventInbox(redis, options, sp.GetService<TimeProvider>() ?? TimeProvider.System)
-                : new MemoryEventInbox(options, sp.GetService<TimeProvider>() ?? TimeProvider.System));
-    }
-
-    private static void AddProposals(IServiceCollection services, IConfiguration configuration) {
-        var options = ProposalOptions.FromConfiguration(configuration);
-        services.AddSingleton(options);
-        services.AddSingleton<IProposalStore>(sp =>
-            sp.GetService<StackExchange.Redis.IConnectionMultiplexer>() is { } redis
-                ? new RedisProposalStore(redis, options, sp.GetService<TimeProvider>() ?? TimeProvider.System)
-                : new MemoryProposalStore(options, sp.GetService<TimeProvider>() ?? TimeProvider.System));
     }
 
     private static void AddApiCatalog(IServiceCollection services) {
