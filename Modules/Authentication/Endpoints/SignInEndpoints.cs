@@ -51,7 +51,7 @@ internal static class SignInEndpoints {
         [FromQuery] string? state,
         CancellationToken cancellationToken) {
         if (!TryPeek(flowStore, state, out var pending)) {
-            return SignInPages.Expired();
+            return SignInPages.Expired(config);
         }
         var settings = config.TacticalRmm;
         IReadOnlyList<SsoProvider> providers = [];
@@ -91,7 +91,7 @@ internal static class SignInEndpoints {
             return Results.NotFound();
         }
         if (!TryTake(flowStore, state, out var pending)) {
-            return SignInPages.Expired();
+            return SignInPages.Expired(config);
         }
         var requester = Requester(pending);
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password)) {
@@ -147,7 +147,7 @@ internal static class SignInEndpoints {
             return Results.BadRequest("provider is required");
         }
         if (!TryTake(flowStore, state, out var pending)) {
-            return SignInPages.Expired();
+            return SignInPages.Expired(config);
         }
 
         SsoStart start;
@@ -176,7 +176,7 @@ internal static class SignInEndpoints {
         [FromQuery] string? error,
         CancellationToken cancellationToken) {
         if (!TryTake(flowStore, state, out var pending)) {
-            return SignInPages.Expired();
+            return SignInPages.Expired(config);
         }
         var cookieName = config.TacticalRmm.SessionCookieName;
         var session = http.Request.Cookies[cookieName];
@@ -235,7 +235,7 @@ internal static class SignInEndpoints {
         [FromForm] string? decision,
         CancellationToken cancellationToken) {
         if (!TryTake(flowStore, state, out var pending) || pending.SsoCredential is not { } credential || pending.ConsentNonceHash is null) {
-            return SignInPages.Expired();
+            return SignInPages.Expired(config);
         }
         var cookie = http.Request.Cookies[ConsentCookieName];
         http.Response.Cookies.Delete(ConsentCookieName, ConsentCookie(config));

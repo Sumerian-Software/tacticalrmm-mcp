@@ -1,0 +1,83 @@
+:root {
+  --font: "FiraCode Nerd Font", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius: 2px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+
+  --primary: #1D6A63;
+  --on-primary: #FFFFFF;
+  --secondary: #B5523B;
+  --tertiary: #3E6D8E;
+  --success: #3F7A4A;
+  --warning: #A8641C;
+  --error: #9E3A32;
+  --info: #3E6D8E;
+
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --drawer: #ECEEEA;
+  --inset: #E9EBE6;
+  --appbar: #1F2528;
+  --appbar-text: #F3F4F1;
+  --text: #1F2528;
+  --muted: #5B6469;
+  --line: #D5D9D4;
+  --row-line: #E3E6E1;
+  --field: #858D86;
+  --row-hover: #1D6A630F;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary: #4DB6A9;
+    --on-primary: #10201E;
+    --secondary: #E2804F;
+    --tertiary: #E3B341;
+    --success: #8DBF5A;
+    --warning: #E3A33B;
+    --error: #E2675C;
+    --info: #6FA8D6;
+
+    --bg: #191714;
+    --surface: #221F1B;
+    --drawer: #1D1A17;
+    --inset: #1F1C19;
+    --appbar: #100F0D;
+    --appbar-text: #E9E2D3;
+    --text: #E9E2D3;
+    --muted: #A79C8A;
+    --line: #3A352E;
+    --row-line: #2E2A25;
+    --field: #786F63;
+    --row-hover: #4DB6A914;
+  }
+}
+
+body {
+  font: 0.9rem/1.5 var(--font);
+  background: var(--bg);
+  color: var(--text);
+}
+
+pre, code, kbd {
+  font-variant-ligatures: none;
+  font-feature-settings: "calt" 0, "liga" 0;
+}
+
+code {
+  color: var(--primary);
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.status-ribbon {
+  height: 4px;
+  background: linear-gradient(to right,
+    var(--primary) 0 25%, var(--tertiary) 25% 50%, var(--secondary) 50% 75%, var(--error) 75% 100%);
+}

@@ -1,0 +1,134 @@
+@font-face { font-family: "Fira Code"; src: url("FiraCode-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Fira Code"; src: url("FiraCode-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Fira Code"; src: url("FiraCode-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+:root {
+  color-scheme: light dark;
+}
+
+*, ::before, ::after {
+  box-sizing: border-box;
+}
+
+body {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  margin: 0;
+  padding: var(--space-xl) 0;
+}
+
+.frame {
+  width: min(26rem, 92vw);
+}
+
+.brand {
+  margin: 0 0 var(--space-md);
+  font-weight: 600;
+}
+
+.brand span {
+  color: var(--tertiary);
+}
+
+main {
+  padding: var(--space-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+h1 {
+  margin: 0 0 var(--space-sm);
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0 0 var(--space-lg);
+  overflow-wrap: anywhere;
+}
+
+code {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+a {
+  color: var(--primary);
+  text-underline-offset: 3px;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.divider {
+  margin: var(--space-xl) 0 var(--space-lg);
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--line);
+}
+
+.ok { color: var(--success); }
+.warn { color: var(--warning); }
+.error { color: var(--error); }
+
+label {
+  display: block;
+  margin-bottom: var(--space-md);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+input {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-xs);
+  padding: var(--space-sm);
+  font: 0.9rem/1.5 var(--font);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 16px;
+  font: 500 0.8rem/1.5 var(--font);
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  color: var(--on-primary);
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.btn.secondary {
+  color: var(--text);
+  background: transparent;
+  border-color: var(--field);
+}
+
+.actions {
+  display: grid;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
+}
+
+main > :last-child,
+form > :last-child {
+  margin-bottom: 0;
+}
