@@ -204,6 +204,10 @@ spec:
         - name: MCP_ENABLED_TOOLS
           value: {{ . | quote }}
         {{- end }}
+        {{- if ne (toString .Values.tacticalrmm.hideDeniedTools) "" }}
+        - name: MCP_HIDE_DENIED_TOOLS
+          value: {{ .Values.tacticalrmm.hideDeniedTools | toString | quote }}
+        {{- end }}
         {{- if ne (toString .Values.tacticalrmm.readOnly) "" }}
         - name: TRMM_READ_ONLY
           value: {{ .Values.tacticalrmm.readOnly | toString | quote }}

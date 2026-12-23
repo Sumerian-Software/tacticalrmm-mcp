@@ -156,6 +156,8 @@ tacticalrmm:
   # Toolsets and tool allowlist (README "Tools and toolsets"). Empty = the server's defaults.
   toolsets: ""
   enabledTools: ""
+  # false lists every enabled tool, even those the user's Tactical RMM role doesn't allow.
+  hideDeniedTools: ""
   # Write policy (README "Raw API catalog and the write policy"). Empty = the server's defaults
   # (readOnly false, maxTier write, allowAdmin, allowDelete and allowSensitiveReads false, no allow or deny patterns).
   readOnly: ""

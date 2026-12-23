@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Version numbers match [
 
 ## [Unreleased]
 
+### Added
+- The tool list leaves out tools the user's Tactical RMM role doesn't allow (`MCP_HIDE_DENIED_TOOLS`, on by default), and tools that write when the server is read-only.
+
 ### Security
 - Raw API: registry changes, report templates and runs, URL action runs, and file rename and extract are `admin`; agent edits need confirmation; paths with empty segments are refused; read-only mode refuses GETs that change something.
 - The agent resource accepts agent ids only.
@@ -14,6 +17,7 @@ All notable changes to this project are documented here. Version numbers match [
 - `TRUSTED_PROXY_CIDRS` accepts plain IP addresses and stops startup on an entry it can't read. `docker-compose.yml` passes it through.
 - Redis: replaying a rotated refresh token revokes the session for the session's whole lifetime.
 - The desktop sign-in listener checks the Host header when `HTTP_BIND_ALL=1` too.
+- Resource contents are marked as private to the user, so MCP clients and proxies don't share cached copies.
 - Release images are built without the shared CI cache.
 
 ### Fixed
