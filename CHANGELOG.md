@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Version numbers match [
 
 ## [Unreleased]
 
+### Changed
+- Saved sign-ins stay readable when the server starts in a different folder. Everyone has to sign in once more after this update, and MCP clients that registered themselves have to register again.
+
 ### Fixed
 - Confirmation prompts work with clients on the 2026-07-28 MCP protocol, and accepting the prompt is enough: there is no checkbox to tick.
 
