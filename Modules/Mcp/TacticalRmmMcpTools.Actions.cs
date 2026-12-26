@@ -28,7 +28,7 @@ internal partial class TacticalRmmMcpTools {
     private static readonly string[] CommandShells = ["cmd", "powershell", "bash", "custom"];
 
     [McpServerTool(ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
-    [Description("Run a shell command on an agent and wait for its output (Tactical RMM 'Send command'). Without confirm=true and the confirmation_token from its preview it only previews. " +
+    [Description("Run a shell command on an agent and wait for its output (Tactical RMM 'Send command'). The client asks the user to approve, then it runs; a client that can't ask gets a preview and a confirmation_token instead. " +
                  "Confirm the agent and the exact command with the user first.")]
     public static Task<string> TrmmRunCommand(
         TacticalRmmClientFactory clientFactory,
@@ -41,7 +41,7 @@ internal partial class TacticalRmmMcpTools {
         [Description("Seconds to wait for output (5 to about 185, the tool call limit less 15 s; default 30)")] int timeout = 30,
         [Description("Path of the shell binary when shell=custom")] string? custom_shell = null,
         [Description("Run as the logged-in user instead of SYSTEM/root (Windows only)")] bool run_as_user = false,
-        [Description("true to run it; anything else previews")] bool confirm = false,
+        [Description("Only after a preview: true, with its confirmation_token, to do it")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
@@ -70,7 +70,7 @@ internal partial class TacticalRmmMcpTools {
     }
 
     [McpServerTool(ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
-    [Description("Run a script from the Tactical RMM library on an agent and wait for its output. Without confirm=true and the confirmation_token from its preview it only previews. " +
+    [Description("Run a script from the Tactical RMM library on an agent and wait for its output. The client asks the user to approve, then it runs; a client that can't ask gets a preview and a confirmation_token instead. " +
                  "Find the script with trmm_list_scripts; confirm the agent, script and arguments with the user first.")]
     public static Task<string> TrmmRunScript(
         TacticalRmmClientFactory clientFactory,
@@ -83,7 +83,7 @@ internal partial class TacticalRmmMcpTools {
         [Description("Environment variables as NAME=value, one per item")] string[]? env_vars = null,
         [Description("Seconds to wait for output (5 to about 185, the tool call limit less 15 s; default 90)")] int timeout = 90,
         [Description("Run as the logged-in user instead of SYSTEM/root (Windows only)")] bool run_as_user = false,
-        [Description("true to run it; anything else previews")] bool confirm = false,
+        [Description("Only after a preview: true, with its confirmation_token, to do it")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
@@ -115,7 +115,7 @@ internal partial class TacticalRmmMcpTools {
     }
 
     [McpServerTool(ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
-    [Description("Reboot an agent now, or schedule a reboot (Windows) at a time in the agent's local time zone. Without confirm=true and the confirmation_token from its preview it only previews.")]
+    [Description("Reboot an agent now, or schedule a reboot (Windows) at a time in the agent's local time zone. The client asks the user to approve, then it runs; a client that can't ask gets a preview and a confirmation_token instead.")]
     public static Task<string> TrmmRebootAgent(
         TacticalRmmClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
@@ -123,7 +123,7 @@ internal partial class TacticalRmmMcpTools {
         ApiPolicy policy,
         [Description("Agent id")] string agent_id,
         [Description("Optional local time to reboot at, YYYY-MM-DDTHH:MM; omit to reboot now")] string? at = null,
-        [Description("true to do it; anything else previews")] bool confirm = false,
+        [Description("Only after a preview: true, with its confirmation_token, to do it")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
@@ -145,14 +145,14 @@ internal partial class TacticalRmmMcpTools {
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
-    [Description("Run all of an agent's checks now. Without confirm=true and the confirmation_token from its preview it only previews.")]
+    [Description("Run all of an agent's checks now. The client asks the user to approve, then it runs; a client that can't ask gets a preview and a confirmation_token instead.")]
     public static Task<string> TrmmRunChecks(
         TacticalRmmClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
         AppConfig appConfig,
         ApiPolicy policy,
         [Description("Agent id")] string agent_id,
-        [Description("true to do it; anything else previews")] bool confirm = false,
+        [Description("Only after a preview: true, with its confirmation_token, to do it")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
@@ -166,7 +166,7 @@ internal partial class TacticalRmmMcpTools {
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
-    [Description("Run an automated task now. For a task that comes from a policy, pass the agent_id to run it on. Without confirm=true and the confirmation_token from its preview it only previews.")]
+    [Description("Run an automated task now. For a task that comes from a policy, pass the agent_id to run it on. The client asks the user to approve, then it runs; a client that can't ask gets a preview and a confirmation_token instead.")]
     public static Task<string> TrmmRunTask(
         TacticalRmmClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
@@ -174,7 +174,7 @@ internal partial class TacticalRmmMcpTools {
         ApiPolicy policy,
         [Description("Task id from trmm_list_agent_tasks")] int task_id,
         [Description("Agent id; required for policy tasks")] string? agent_id = null,
-        [Description("true to do it; anything else previews")] bool confirm = false,
+        [Description("Only after a preview: true, with its confirmation_token, to do it")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
@@ -192,7 +192,7 @@ internal partial class TacticalRmmMcpTools {
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
-    [Description("Start, stop or restart a Windows service on an agent. Without confirm=true and the confirmation_token from its preview it only previews. " +
+    [Description("Start, stop or restart a Windows service on an agent. The client asks the user to approve, then it runs; a client that can't ask gets a preview and a confirmation_token instead. " +
                  "Once run, read_back gives the service's status afterwards.")]
     public static Task<string> TrmmServiceAction(
         TacticalRmmClientFactory clientFactory,
@@ -202,7 +202,7 @@ internal partial class TacticalRmmMcpTools {
         [Description("Agent id")] string agent_id,
         [Description("Service name (not display name), from trmm_list_agent_services")] string service,
         [Description("start, stop or restart")] string action,
-        [Description("true to do it; anything else previews")] bool confirm = false,
+        [Description("Only after a preview: true, with its confirmation_token, to do it")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
@@ -227,14 +227,14 @@ internal partial class TacticalRmmMcpTools {
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = true)]
-    [Description("Ask an agent to scan for Windows updates now. Without confirm=true and the confirmation_token from its preview it only previews.")]
+    [Description("Ask an agent to scan for Windows updates now. The client asks the user to approve, then it runs; a client that can't ask gets a preview and a confirmation_token instead.")]
     public static Task<string> TrmmScanUpdates(
         TacticalRmmClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
         AppConfig appConfig,
         ApiPolicy policy,
         [Description("Agent id")] string agent_id,
-        [Description("true to do it; anything else previews")] bool confirm = false,
+        [Description("Only after a preview: true, with its confirmation_token, to do it")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
@@ -248,14 +248,14 @@ internal partial class TacticalRmmMcpTools {
     }
 
     [McpServerTool(ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = true)]
-    [Description("Install the approved Windows updates on an agent now (may reboot it, depending on its patch policy). Without confirm=true and the confirmation_token from its preview it only previews.")]
+    [Description("Install the approved Windows updates on an agent now (may reboot it, depending on its patch policy). The client asks the user to approve, then it runs; a client that can't ask gets a preview and a confirmation_token instead.")]
     public static Task<string> TrmmInstallUpdates(
         TacticalRmmClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
         AppConfig appConfig,
         ApiPolicy policy,
         [Description("Agent id")] string agent_id,
-        [Description("true to do it; anything else previews")] bool confirm = false,
+        [Description("Only after a preview: true, with its confirmation_token, to do it")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
@@ -269,7 +269,7 @@ internal partial class TacticalRmmMcpTools {
     }
 
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
-    [Description("Recover an agent's connection: restart the Mesh Central agent (mode=mesh) or the Tactical RMM agent service (mode=tacagent). Without confirm=true and the confirmation_token from its preview it only previews.")]
+    [Description("Recover an agent's connection: restart the Mesh Central agent (mode=mesh) or the Tactical RMM agent service (mode=tacagent). The client asks the user to approve, then it runs; a client that can't ask gets a preview and a confirmation_token instead.")]
     public static Task<string> TrmmRecoverAgent(
         TacticalRmmClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
@@ -277,7 +277,7 @@ internal partial class TacticalRmmMcpTools {
         ApiPolicy policy,
         [Description("Agent id")] string agent_id,
         [Description("mesh or tacagent")] string mode,
-        [Description("true to do it; anything else previews")] bool confirm = false,
+        [Description("Only after a preview: true, with its confirmation_token, to do it")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
         RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
