@@ -12,21 +12,14 @@ internal enum ElicitationOutcome {
     Failed
 }
 
-/// <summary>Asks the person using the MCP client to confirm something, in the client's own prompt.</summary>
-internal interface IUserConfirmation {
-    Task<ElicitationOutcome> ConfirmAsync(McpServer? server, string message, CancellationToken cancellationToken);
-}
-
-internal sealed class ElicitationUserConfirmation : IUserConfirmation {
-    public Task<ElicitationOutcome> ConfirmAsync(McpServer? server, string message, CancellationToken cancellationToken) =>
-        McpInteractions.TryConfirmAsync(server, message, cancellationToken);
-}
-
 /// <summary>
 /// Helpers for optional standard MCP client interactions: progress notifications (<c>notifications/progress</c>)
 /// and interactive form elicitation (<c>elicitation/create</c>) with transparent fallback.
 /// </summary>
 internal static class McpInteractions {
+    private const string ConfirmKey = "confirm";
+    private const string SessionlessProtocol = "2026-07-28";
+
     internal static void ReportProgress(
         IProgress<ProgressNotificationValue>? progress, float current, float total, string message) {
         progress?.Report(new ProgressNotificationValue {
@@ -38,34 +31,52 @@ internal static class McpInteractions {
 
     internal static bool CanAsk(McpServer? server) => server?.ClientCapabilities?.Elicitation?.Form is not null;
 
+    /// <summary>
+    /// Asks the person using the client. Clients on the sessionless protocol get the question as the call's result and
+    /// repeat the call with the answer, so there <paramref name="issueToken"/> supplies a token bound to the request.
+    /// </summary>
     internal static async Task<ElicitationOutcome> TryConfirmAsync(
-        McpServer? server, string message, CancellationToken cancellationToken) {
+        RequestContext<CallToolRequestParams>? context, string message, Func<string> issueToken, CancellationToken cancellationToken) {
+        var server = context?.Server;
         if (!CanAsk(server)) {
             return ElicitationOutcome.Unsupported;
         }
+        // IsMrtrSupported is also true for older clients, where a failed prompt would surface as a protocol error.
+        if (string.CompareOrdinal(server!.NegotiatedProtocolVersion, SessionlessProtocol) >= 0) {
+            return Answer(context) ?? throw new InputRequiredException(
+                new Dictionary<string, InputRequest>(StringComparer.Ordinal) { [ConfirmKey] = InputRequest.ForElicitation(Prompt(message)) },
+                issueToken());
+        }
         try {
-            var request = new ElicitRequestParams {
-                Message = message,
-                RequestedSchema = new ElicitRequestParams.RequestSchema {
-                    Properties = {
-                        ["confirm"] = new ElicitRequestParams.BooleanSchema {
-                            Title = "Confirm",
-                            Description = "Check to proceed with this Tactical RMM change.",
-                            Default = false
-                        }
-                    },
-                    Required = ["confirm"]
-                }
-            };
-            var result = await server!.ElicitAsync(request, cancellationToken).ConfigureAwait(false);
-            if (!result.IsAccepted || result.Content is null || !result.Content.TryGetValue("confirm", out var value)) {
-                return ElicitationOutcome.Declined;
-            }
-            return value.ValueKind == JsonValueKind.True ? ElicitationOutcome.Confirmed : ElicitationOutcome.Declined;
+            return Read(await server.ElicitAsync(Prompt(message), cancellationToken).ConfigureAwait(false));
         } catch (Exception ex) when (ex is McpException or InvalidOperationException or NotSupportedException) {
+            context!.Services?.GetService<ILogger<ElicitRequestParams>>()?.LogWarning(ex, "The MCP client couldn't be asked to confirm a write");
             return ElicitationOutcome.Failed;
         }
     }
+
+    /// <summary>
+    /// The person's answer when the client repeats a call that asked for one. An approval counts only with
+    /// <see cref="ApprovalToken"/>, which ties it to the request they saw.
+    /// </summary>
+    private static ElicitationOutcome? Answer(RequestContext<CallToolRequestParams>? context) =>
+        context?.Params?.InputResponses is { } responses && responses.TryGetValue(ConfirmKey, out var response)
+        && ApprovalToken(context) is not null
+            ? Read(response.Deserialize(InputResponse.ElicitResultJsonTypeInfo))
+            : null;
+
+    /// <summary>The token the client carried from the prompt back to this call; the model never sees it.</summary>
+    internal static string? ApprovalToken(RequestContext<CallToolRequestParams>? context) =>
+        context?.Params?.RequestState is { Length: > 0 } token ? token : null;
+
+    private static ElicitationOutcome Read(ElicitResult? result) =>
+        result is { IsAccepted: true } ? ElicitationOutcome.Confirmed : ElicitationOutcome.Declined;
+
+    /// <summary>A prompt without fields: a checkbox left at "no" would turn a person's Accept into a refusal.</summary>
+    private static ElicitRequestParams Prompt(string message) => new() {
+        Message = message,
+        RequestedSchema = new ElicitRequestParams.RequestSchema()
+    };
 
     /// <summary>Drops the confirmation token from a dry run so only a person, not the model, can approve the write.</summary>
     internal static string WithoutConfirmationToken(string json, string nextStep) {

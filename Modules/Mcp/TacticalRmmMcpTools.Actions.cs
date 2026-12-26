@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using TacticalRmmMcp.Modules.Common.Models;
 using TacticalRmmMcp.Modules.TacticalRmm.Caching;
@@ -42,11 +43,11 @@ internal partial class TacticalRmmMcpTools {
         [Description("Run as the logged-in user instead of SYSTEM/root (Windows only)")] bool run_as_user = false,
         [Description("true to run it; anything else previews")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
         McpToolLimits? limits = null,
         CancellationToken cancellationToken = default) =>
-        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, context, tokens, confirm, confirmation_token,
             RunCommandPlan(agent_id, command, shell, timeout, custom_shell, run_as_user, limits), cancellationToken);
 
     internal static WritePlan RunCommandPlan(
@@ -84,11 +85,11 @@ internal partial class TacticalRmmMcpTools {
         [Description("Run as the logged-in user instead of SYSTEM/root (Windows only)")] bool run_as_user = false,
         [Description("true to run it; anything else previews")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
         McpToolLimits? limits = null,
         CancellationToken cancellationToken = default) =>
-        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, context, tokens, confirm, confirmation_token,
             RunScriptPlan(agent_id, script_id, args, env_vars, timeout, run_as_user, limits), cancellationToken);
 
     internal static WritePlan RunScriptPlan(
@@ -124,10 +125,10 @@ internal partial class TacticalRmmMcpTools {
         [Description("Optional local time to reboot at, YYYY-MM-DDTHH:MM; omit to reboot now")] string? at = null,
         [Description("true to do it; anything else previews")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
         CancellationToken cancellationToken = default) =>
-        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, context, tokens, confirm, confirmation_token,
             RebootPlan(agent_id, at), cancellationToken);
 
     internal static WritePlan RebootPlan(string agent_id, string? at) {
@@ -153,10 +154,10 @@ internal partial class TacticalRmmMcpTools {
         [Description("Agent id")] string agent_id,
         [Description("true to do it; anything else previews")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
         CancellationToken cancellationToken = default) =>
-        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, context, tokens, confirm, confirmation_token,
             RunChecksPlan(agent_id), cancellationToken);
 
     internal static WritePlan RunChecksPlan(string agent_id) {
@@ -175,10 +176,10 @@ internal partial class TacticalRmmMcpTools {
         [Description("Agent id; required for policy tasks")] string? agent_id = null,
         [Description("true to do it; anything else previews")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
         CancellationToken cancellationToken = default) =>
-        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, context, tokens, confirm, confirmation_token,
             RunTaskPlan(task_id, agent_id), cancellationToken);
 
     internal static WritePlan RunTaskPlan(int task_id, string? agent_id) {
@@ -203,10 +204,10 @@ internal partial class TacticalRmmMcpTools {
         [Description("start, stop or restart")] string action,
         [Description("true to do it; anything else previews")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
         CancellationToken cancellationToken = default) =>
-        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, context, tokens, confirm, confirmation_token,
             ServiceActionPlan(agent_id, service, action), cancellationToken);
 
     internal static WritePlan ServiceActionPlan(string agent_id, string service, string action) {
@@ -235,10 +236,10 @@ internal partial class TacticalRmmMcpTools {
         [Description("Agent id")] string agent_id,
         [Description("true to do it; anything else previews")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
         CancellationToken cancellationToken = default) =>
-        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, context, tokens, confirm, confirmation_token,
             ScanUpdatesPlan(agent_id), cancellationToken);
 
     internal static WritePlan ScanUpdatesPlan(string agent_id) {
@@ -256,10 +257,10 @@ internal partial class TacticalRmmMcpTools {
         [Description("Agent id")] string agent_id,
         [Description("true to do it; anything else previews")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
         CancellationToken cancellationToken = default) =>
-        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, context, tokens, confirm, confirmation_token,
             InstallUpdatesPlan(agent_id), cancellationToken);
 
     internal static WritePlan InstallUpdatesPlan(string agent_id) {
@@ -278,10 +279,10 @@ internal partial class TacticalRmmMcpTools {
         [Description("mesh or tacagent")] string mode,
         [Description("true to do it; anything else previews")] bool confirm = false,
         [Description("With confirm=true: the confirmation_token from this action's preview")] string? confirmation_token = null,
-        McpServer? server = null,
+        RequestContext<CallToolRequestParams>? context = null,
         ApiConfirmationTokens? tokens = null,
         CancellationToken cancellationToken = default) =>
-        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, server, tokens, confirm, confirmation_token,
+        RunActionAsync(clientFactory, httpContextAccessor, appConfig, policy, context, tokens, confirm, confirmation_token,
             RecoverPlan(agent_id, mode), cancellationToken);
 
     internal static WritePlan RecoverPlan(string agent_id, string mode) {
@@ -293,12 +294,27 @@ internal partial class TacticalRmmMcpTools {
         return new WritePlan("POST", $"/agents/{id}/recover/", id, $"recover the {m} service on agent {id}") { Body = new { mode = m } };
     }
 
+    /// <summary>Asks the user, and accepts an approval carried back by the client only for the request it was given for.</summary>
+    private static async Task<ElicitationOutcome> AskAsync(
+        RequestContext<CallToolRequestParams>? context, ApiConfirmationTokens? tokens, ApiConfirmationBinding binding, string message,
+        CancellationToken cancellationToken) {
+        if (tokens is null) {
+            return McpInteractions.CanAsk(context?.Server) ? ElicitationOutcome.Failed : ElicitationOutcome.Unsupported;
+        }
+        var outcome = await McpInteractions.TryConfirmAsync(context, message, () => tokens.Issue(binding).Token, cancellationToken).ConfigureAwait(false);
+        if (outcome == ElicitationOutcome.Confirmed && McpInteractions.ApprovalToken(context) is { } approval
+            && await tokens.RedeemAsync(approval, binding, cancellationToken).ConfigureAwait(false) is not ApiConfirmationResult.Valid and var refused) {
+            throw new ToolInputException($"{TokenProblem(refused)} Nothing ran; call again to ask the user once more.");
+        }
+        return outcome;
+    }
+
     private static Task<string> RunActionAsync(
         TacticalRmmClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
         AppConfig appConfig,
         ApiPolicy policy,
-        McpServer? server,
+        RequestContext<CallToolRequestParams>? context,
         ApiConfirmationTokens? tokens,
         bool confirm,
         string? confirmationToken,
@@ -311,9 +327,9 @@ internal partial class TacticalRmmMcpTools {
             var target = await DescribeTargetAsync(client, plan, cancellationToken).ConfigureAwait(false);
 
             // Ask the user whenever the client can, so confirm=true from the model never approves an action on its own.
-            var outcome = await McpInteractions.TryConfirmAsync(server, $"Tactical RMM: {target}?", cancellationToken).ConfigureAwait(false);
-            var tokenRun = outcome == ElicitationOutcome.Unsupported && !policy.Options.RequireHumanConfirmation && tokens is not null;
             var binding = ApiConfirmationBinding.For(plan.Method, plan.Path, JsonSerializer.SerializeToNode(plan.Body), client.SessionId);
+            var outcome = await AskAsync(context, tokens, binding, $"Tactical RMM: {target}?", cancellationToken).ConfigureAwait(false);
+            var tokenRun = outcome == ElicitationOutcome.Unsupported && !policy.Options.RequireHumanConfirmation && tokens is not null;
             var redeemed = tokenRun && confirm && confirmationToken is { Length: > 0 }
                 ? await tokens!.RedeemAsync(confirmationToken, binding, cancellationToken).ConfigureAwait(false)
                 : (ApiConfirmationResult?)null;

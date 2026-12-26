@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using TacticalRmmMcp.Modules.Common.Models;
 using TacticalRmmMcp.Modules.TacticalRmm.Caching;
@@ -89,7 +90,7 @@ internal partial class TacticalRmmMcpTools {
     [McpServerTool(ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = true)]
     [Description("Resolve, snooze or unsnooze one or more Tactical RMM alerts. Confirm with the user which alerts first. " +
                  "read_back in the result lists any alerts that didn't change (up to 50 checked).")]
-    public static async Task<string> TrmmUpdateAlert(
+    public static Task<string> TrmmUpdateAlert(
         TacticalRmmClientFactory clientFactory,
         IHttpContextAccessor? httpContextAccessor,
         AppConfig appConfig,
@@ -97,16 +98,14 @@ internal partial class TacticalRmmMcpTools {
         [Description("Alert ids")] int[] ids,
         [Description("resolve, snooze or unsnooze")] string action,
         [Description("Days to snooze for (1-365), required for snooze")] int? snooze_days = null,
-        McpServer? server = null,
+        ApiConfirmationTokens? tokens = null,
+        RequestContext<CallToolRequestParams>? context = null,
         CancellationToken cancellationToken = default) {
         RequireWritable(policy);
         var plan = UpdateAlertPlan(ids, action, snooze_days);
-        if (await TypedWriteRefusalAsync(policy, server, plan.Method, plan.Path, ask: !plan.Summary.StartsWith("unsnooze", StringComparison.Ordinal),
-                plan.Summary, cancellationToken).ConfigureAwait(false) is { } refused) {
-            return refused;
-        }
-        return await WithClient(clientFactory, httpContextAccessor, appConfig, client => plan.Execute!(client, cancellationToken), cancellationToken)
-            .ConfigureAwait(false);
+        return WithClient(clientFactory, httpContextAccessor, appConfig, async client =>
+            await TypedWriteRefusalAsync(policy, context, tokens, client, plan, ask: !plan.Summary.StartsWith("unsnooze", StringComparison.Ordinal), cancellationToken)
+                .ConfigureAwait(false) ?? await plan.Execute!(client, cancellationToken).ConfigureAwait(false), cancellationToken);
     }
 
     internal static WritePlan UpdateAlertPlan(int[] ids, string action, int? snooze_days) {

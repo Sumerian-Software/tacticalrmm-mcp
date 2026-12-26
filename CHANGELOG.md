@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/Sumerian-Software/tacticalrmm-mcp/releases) and GitHub Container Registry semver tags (`ghcr.io/sumerian-software/tacticalrmm-mcp:<version>`). Releases up to 0.1.0-alpha.6 are also on Docker Hub as `redanthrax/tacticalrmm-mcp:<version>`.
 
+## [Unreleased]
+
+### Fixed
+- Confirmation prompts work with clients on the 2026-07-28 MCP protocol, and accepting the prompt is enough: there is no checkbox to tick.
+
 ## [0.1.0-alpha.11] - 2026-12-23
 
 ### Added
