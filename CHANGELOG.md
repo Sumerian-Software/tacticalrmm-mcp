@@ -2,13 +2,14 @@
 
 All notable changes to this project are documented here. Version numbers match [GitHub Releases](https://github.com/Sumerian-Software/tacticalrmm-mcp/releases) and GitHub Container Registry semver tags (`ghcr.io/sumerian-software/tacticalrmm-mcp:<version>`). Releases up to 0.1.0-alpha.6 are also on Docker Hub as `redanthrax/tacticalrmm-mcp:<version>`.
 
-## [Unreleased]
+## [0.1.0-alpha.12] - 2026-12-26
 
 ### Changed
 - Saved sign-ins stay readable when the server starts in a different folder. Everyone has to sign in once more after this update, and MCP clients that registered themselves have to register again.
 
 ### Fixed
 - Confirmation prompts work with clients on the 2026-07-28 MCP protocol, and accepting the prompt is enough: there is no checkbox to tick.
+- Action tool descriptions say that the user approves in the client's prompt, so the model no longer reports a missing preview.
 
 ## [0.1.0-alpha.11] - 2026-12-23
 
