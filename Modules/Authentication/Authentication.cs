@@ -24,7 +24,9 @@ internal class AuthenticationModuleRegistrar : IModuleRegistrar {
         var keyDir = AppSettings.Get("TRMM_DPKEY_DIR") ?? "./data/dp-keys";
         Directory.CreateDirectory(keyDir);
         UnixFilePermissions.TrySetDirectoryUserOnly(keyDir);
-        var protection = DataProtectionKeyRing.ProtectKeys(services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keyDir)));
+        // Without a fixed name, saved data is unreadable when the server starts in another folder.
+        var protection = DataProtectionKeyRing.ProtectKeys(
+            services.AddDataProtection().SetApplicationName("TacticalRmmMcp").PersistKeysToFileSystem(new DirectoryInfo(keyDir)));
         if (protection == DataProtectionKeyRing.Protection.None) {
             Serilog.Log.Warning("DataProtection keys in {KeyDir} are not encrypted at rest; set {Env} to encrypt them",
                 keyDir, DataProtectionKeyRing.SecretEnvName);
