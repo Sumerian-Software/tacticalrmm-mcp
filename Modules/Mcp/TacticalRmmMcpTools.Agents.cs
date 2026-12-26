@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using TacticalRmmMcp.Modules.Common.Models;
 using TacticalRmmMcp.Modules.TacticalRmm.Caching;
@@ -324,12 +325,13 @@ internal partial class TacticalRmmMcpTools {
         [Description("One agent id")] string? agent_id = null,
         [Description("A site id (all its agents)")] int? site_id = null,
         [Description("A client id (all its agents)")] int? client_id = null,
-        McpServer? server = null,
+        ApiConfirmationTokens? tokens = null,
+        RequestContext<CallToolRequestParams>? context = null,
         CancellationToken cancellationToken = default) {
         RequireWritable(policy);
         var plan = MaintenanceModePlan(enabled, agent_id, site_id, client_id);
         return WithClient(clientFactory, httpContextAccessor, appConfig, async client =>
-            await TypedWriteRefusalAsync(policy, server, plan.Method, plan.Path, ask: plan.AgentId is null, plan.Summary, cancellationToken)
+            await TypedWriteRefusalAsync(policy, context, tokens, client, plan, ask: plan.AgentId is null, cancellationToken)
                 .ConfigureAwait(false) ?? await plan.Execute!(client, cancellationToken).ConfigureAwait(false), cancellationToken);
     }
 
@@ -496,14 +498,19 @@ internal partial class TacticalRmmMcpTools {
     /// ahead, or the reply to return instead.
     /// </summary>
     internal static async Task<string?> TypedWriteRefusalAsync(
-        ApiPolicy policy, McpServer? server, string method, string path, bool ask, string summary, CancellationToken cancellationToken) {
-        if (policy.OperatorDenial(method, path) is { } denial) {
+        ApiPolicy policy, RequestContext<CallToolRequestParams>? context, ApiConfirmationTokens? tokens, TacticalRmmClient client, WritePlan plan, bool ask,
+        CancellationToken cancellationToken) {
+        if (policy.OperatorDenial(plan.Method, plan.Path) is { } denial) {
             throw new ToolInputException($"not allowed: {denial}");
         }
         if (!ask) {
             return null;
         }
-        var outcome = await McpInteractions.TryConfirmAsync(server, $"Tactical RMM: {summary}?", cancellationToken).ConfigureAwait(false);
+        // The summary can shorten a long list, so the approval is tied to the arguments themselves.
+        var arguments = JsonSerializer.SerializeToNode(context?.Params?.Arguments?.OrderBy(a => a.Key, StringComparer.Ordinal).ToDictionary());
+        var binding = ApiConfirmationBinding.For(plan.Method, plan.Path, arguments, client.SessionId);
+        var summary = plan.Summary;
+        var outcome = await AskAsync(context, tokens, binding, $"Tactical RMM: {summary}?", cancellationToken).ConfigureAwait(false);
         return outcome switch {
             ElicitationOutcome.Confirmed => null,
             ElicitationOutcome.Declined => ToJson(new { dry_run = true, action = summary, next_step = "The user declined. Nothing changed." }),
