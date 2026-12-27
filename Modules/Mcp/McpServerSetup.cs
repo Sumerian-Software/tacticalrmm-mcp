@@ -118,6 +118,10 @@ internal static class McpServerSetup {
                 Activity.Current?.SetTag("mcp.tool.status", status);
                 Activity.Current?.SetTag("mcp.user", user);
                 return result;
+            } catch (InputRequiredException) {
+                logger.ToolAudit(user, tool, argsHash, started, traceId, "input_required");
+                Activity.Current?.SetTag("mcp.tool.status", "input_required");
+                throw;
             } catch (TacticalRmmApiException ex) {
                 logger.ToolAudit(user, tool, argsHash, started, traceId, "error");
                 Activity.Current?.SetTag("mcp.tool.status", "error");

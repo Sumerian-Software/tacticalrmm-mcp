@@ -48,7 +48,7 @@ public sealed class McpInteractionsTests {
 
     [Fact]
     public async Task TryConfirmAsync_returns_unsupported_without_server() {
-        var outcome = await McpInteractions.TryConfirmAsync(server: null, "Confirm?", CancellationToken.None);
+        var outcome = await McpInteractions.TryConfirmAsync(context: null, "Confirm?", () => "", CancellationToken.None);
 
         Assert.Equal(ElicitationOutcome.Unsupported, outcome);
     }
@@ -100,10 +100,13 @@ public sealed class McpInteractionsTests {
     }
 
     [Theory]
-    [InlineData("throw", false)]
-    [InlineData("cancel", false)]
-    [InlineData("accept", true)]
-    public async Task A_bulk_write_runs_only_when_the_client_prompt_is_accepted(string answer, bool runs) {
+    [InlineData("2025-06-18", "throw", false)]
+    [InlineData("2025-06-18", "cancel", false)]
+    [InlineData("2025-06-18", "accept", true)]
+    [InlineData("2026-07-28", "throw", false)]
+    [InlineData("2026-07-28", "cancel", false)]
+    [InlineData("2026-07-28", "accept", true)]
+    public async Task A_bulk_write_runs_only_when_the_client_prompt_is_accepted(string protocol, string answer, bool runs) {
         var writes = 0;
         var handler = new StubHttpHandler {
             Responder = r => {
@@ -115,10 +118,12 @@ public sealed class McpInteractionsTests {
         };
         await using var fixture = await TacticalRmmTestHelpers.Fixture.CreateAsync(handler);
         await fixture.SignInAsync("k");
+        var tokens = new ApiConfirmationTokens(
+            DataProtectionProvider.Create("TacticalRmmMcp.Tests"), new MemoryApiConfirmationReplayStore(TimeProvider.System), TimeProvider.System);
         var tool = McpServerTool.Create(
-            async (McpServer server, CancellationToken ct) => await TacticalRmmMcpTools.TrmmSetMaintenanceMode(
+            async (RequestContext<CallToolRequestParams> context, CancellationToken ct) => await TacticalRmmMcpTools.TrmmSetMaintenanceMode(
                 fixture.Factory, fixture.ContextAccessor, fixture.Config, new ApiPolicy(new ApiPolicyOptions()), true,
-                client_id: 3, server: server, cancellationToken: ct),
+                client_id: 3, tokens: tokens, context: context, cancellationToken: ct),
             new McpServerToolCreateOptions { Name = "maintenance" });
         var toServer = new Pipe();
         var toClient = new Pipe();
@@ -128,21 +133,21 @@ public sealed class McpInteractionsTests {
         await using var client = await McpClient.CreateAsync(
             new StreamClientTransport(toServer.Writer.AsStream(), toClient.Reader.AsStream()),
             new McpClientOptions {
-                ProtocolVersion = "2025-06-18",
+                ProtocolVersion = protocol,
                 Capabilities = new ClientCapabilities { Elicitation = new ElicitationCapability { Form = new() } },
                 Handlers = new McpClientHandlers {
                     ElicitationHandler = (_, _) => answer switch {
                         "throw" => throw new InvalidOperationException("dialog closed"),
                         "cancel" => ValueTask.FromResult(new ElicitResult { Action = "cancel" }),
-                        _ => ValueTask.FromResult(new ElicitResult {
-                            Action = "accept",
-                            Content = new Dictionary<string, JsonElement> { ["confirm"] = JsonElement.Parse("true") }
-                        })
+                        _ => ValueTask.FromResult(new ElicitResult { Action = "accept" })
                     }
                 }
             });
 
-        await client.CallToolAsync("maintenance").AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        try {
+            await client.CallToolAsync("maintenance").AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        } catch (InvalidOperationException) when (answer == "throw" && protocol == "2026-07-28") {
+        }
 
         Assert.Equal(runs, writes > 0);
     }
